@@ -1,0 +1,14 @@
+node_modules/
+dist/
+coverage/
+*.tsbuildinfo
+
+# Secrets - never commit. Use serverless/.env.example as the template.
+.env
+.env.*
+!.env.example
+serverless/.env
+
+.DS_Store
+Thumbs.db
+.claude/settings.local.json

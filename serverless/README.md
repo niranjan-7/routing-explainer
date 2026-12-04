@@ -36,6 +36,28 @@ npm run start -w serverless
 During development point `TWILIO_WORKSPACE_SID` only at the workspace created by
 `scripts/seed-demo.ts`.
 
+## `/routing-verify` (M4)
+
+`POST { Token, taskSid, probes? }` asks TaskRouter the same questions our evaluator answers, and diffs
+the worker lists. Same auth as `/routing-report`. It uses the Workers list filters, read-only:
+
+| Check                  | TaskRouter question                                                                                            | Compared with                              |
+| ---------------------- | -------------------------------------------------------------------------------------------------------------- | ------------------------------------------ |
+| `queue_target_workers` | `TargetWorkersExpression` = the queue's `target_workers`                                                       | workers our evaluator matches to the queue |
+| `queue_membership`     | `TaskQueueSid` = the queue                                                                                     | same set                                   |
+| `target_expression`    | `TargetWorkersExpression` = the step's expression, `task.x` replaced by the task's value and `worker.` dropped | workers passing our target expression      |
+| `availability`         | `Available=true`                                                                                               | workers in an available activity           |
+
+The Workers filter has no task context, so task values are inlined as literals:
+`task.required IN worker.languages` is sent as `"es" IN languages`. If a task value is missing or is
+not a single value, that check is reported as `not_verifiable`. Each result lists `onlyOurs` and
+`onlyTwilio` workers, or `twilio_rejected` if TaskRouter refuses the expression.
+
+**Probes** (`probes: "true"`) run a fixed set of worker-only expressions through both sides to settle
+the behaviours the docs leave open: missing attributes, type mismatches, case rules, precedence,
+prefix `NOT`, and the `>-` and `<-` operators the TaskQueue docs mention. They never affect the main
+verdict. Run them once on a dev workspace and update `packages/expr` for anything that disagrees.
+
 ## How the current step is chosen
 
 1. Walk the matching filter's targets, adding each `timeout`; the task's age picks the step.

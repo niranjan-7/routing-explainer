@@ -21,6 +21,8 @@ explainFailure(trace); // ['skills HAS "billing" (worker.skills = ["sales"])']
   It never throws on missing data.
 - `explainFailure(trace)` returns the smallest failing clauses (leaf comparisons) with the actual
   values seen. `AND` is explained by its false operands, `OR` by all of its operands.
+- `render(ast, { identifier? })` writes an AST back as expression text, optionally replacing identifiers
+  (the verify Function uses it to inline task values before asking TaskRouter's Workers filter).
 
 ## Grammar
 
@@ -79,6 +81,8 @@ TaskRouter by the verify endpoint in M4):
 7. String literals have no escape sequences.
 8. A prefix `NOT` is rejected (`NOT IN` only).
 9. `task.x` inside a filter expression is accepted.
+
+`/routing-verify` (see `serverless/README.md`) runs probe expressions for these against real TaskRouter.
 
 ## Scripts
 

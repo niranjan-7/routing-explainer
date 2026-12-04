@@ -115,3 +115,55 @@ export interface RoutingReportRequest {
 export interface ErrorBody {
   error: { code: string; message: string };
 }
+
+// ---------------------------------------------------------------------------------------------
+// /routing-verify (SPEC 5.3)
+
+export type VerifyKind =
+  'queue_target_workers' | 'queue_membership' | 'target_expression' | 'availability' | 'probe';
+
+export type VerifyOutcome =
+  | 'agree'
+  | 'disagree'
+  /** We could not build a question TaskRouter can answer (e.g. a task value is missing). */
+  | 'not_verifiable'
+  /** We parsed it but TaskRouter refused the expression. */
+  | 'twilio_rejected'
+  /** TaskRouter accepted it but our parser refuses it (probes only). */
+  | 'we_reject';
+
+export interface WorkerRef {
+  sid: string;
+  friendlyName: string;
+}
+
+export interface VerifyCheck {
+  kind: VerifyKind;
+  label: string;
+  /** Index into the report's targetTrace; null for checks that aren't about one step. */
+  targetIndex: number | null;
+  /** The expression sent to TaskRouter (task values inlined); null if none was sent. */
+  expression: string | null;
+  outcome: VerifyOutcome;
+  /** Why it could not be verified or was rejected. */
+  detail: string | null;
+  /** Workers only our evaluator selected / only TaskRouter selected. */
+  onlyOurs: WorkerRef[];
+  onlyTwilio: WorkerRef[];
+}
+
+export interface VerifyReport {
+  generatedAt: string;
+  taskSid: string;
+  workerCount: number;
+  /** No check disagreed or was rejected (ignores probes). */
+  agrees: boolean;
+  summary: string;
+  checks: VerifyCheck[];
+  /** Present only when probes were requested: tests of behaviours the docs leave open. */
+  probes: VerifyCheck[] | null;
+}
+
+export interface RoutingVerifyRequest extends RoutingReportRequest {
+  probes?: string;
+}

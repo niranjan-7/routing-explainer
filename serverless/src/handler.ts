@@ -1,7 +1,9 @@
 import type { Twilio } from 'twilio';
 import { fetchRoutingData } from './fetch';
 import { buildReport, ReportError } from './report';
-import type { ErrorBody, RoutingReport } from './types';
+import { twilioWorkerLister } from './twilio-lister';
+import type { ErrorBody, RoutingReport, VerifyReport } from './types';
+import { verifyTask, type WorkerLister } from './verify';
 
 export interface TokenResult {
   valid?: boolean;
@@ -13,12 +15,20 @@ export interface HandlerDeps {
   validateToken(token: string): Promise<TokenResult>;
   client: Twilio;
   workspaceSid: string;
+  /** Overrides TaskRouter's Workers filter (tests). */
+  lister?: WorkerLister;
   now?: () => Date;
 }
 
 export interface HandlerResponse<T> {
   status: number;
   body: T | ErrorBody;
+}
+
+export interface Event {
+  Token?: string;
+  taskSid?: string;
+  probes?: string;
 }
 
 const TASK_SID = /^WT[0-9a-fA-F]{32}$/;
@@ -29,38 +39,27 @@ const fail = (status: number, code: string, message: string): HandlerResponse<ne
   body: { error: { code, message } },
 });
 
-/**
- * Authenticates the Flex token, requires the supervisor or admin role (SPEC 5.2), then builds
- * the report. Error messages are written for supervisors, not developers.
- */
-export async function handleRoutingReport(
-  event: { Token?: string; taskSid?: string },
-  deps: HandlerDeps,
-): Promise<HandlerResponse<RoutingReport>> {
+/** Token, role and SID checks shared by every Function. Returns an error response, or null. */
+async function authorize(event: Event, deps: HandlerDeps): Promise<HandlerResponse<never> | null> {
   if (!event.Token)
     return fail(401, 'missing_token', 'Sign-in token missing. Reload Flex and try again.');
 
+  const invalid = () =>
+    fail(
+      403,
+      'invalid_token',
+      'Your Flex session is not valid or has expired. Reload Flex and try again.',
+    );
   let result: TokenResult;
   try {
     result = await deps.validateToken(event.Token);
   } catch {
-    return fail(
-      403,
-      'invalid_token',
-      'Your Flex session is not valid or has expired. Reload Flex and try again.',
-    );
+    return invalid();
   }
-  if (!result.valid) {
-    return fail(
-      403,
-      'invalid_token',
-      'Your Flex session is not valid or has expired. Reload Flex and try again.',
-    );
-  }
+  if (!result.valid) return invalid();
   if (!(result.roles ?? []).some((r) => ALLOWED_ROLES.includes(r))) {
     return fail(403, 'forbidden', 'Only supervisors and admins can use the Routing Explainer.');
   }
-
   if (!event.taskSid || !TASK_SID.test(event.taskSid)) {
     return fail(
       400,
@@ -68,24 +67,68 @@ export async function handleRoutingReport(
       'Enter a task SID: it starts with WT and is 34 characters long.',
     );
   }
+  return null;
+}
 
+function mapError(e: unknown, fn: string): HandlerResponse<never> {
+  if (e instanceof ReportError) return fail(422, 'cannot_explain', e.message);
+  if ((e as { status?: number }).status === 429) {
+    return fail(
+      503,
+      'rate_limited',
+      'Twilio is rate limiting requests. Wait a few seconds and try again.',
+    );
+  }
+  console.error(`${fn} failed`, (e as Error).message);
+  return fail(
+    500,
+    'internal',
+    'Something went wrong while reading TaskRouter. Try again; if it keeps happening, check the Function logs.',
+  );
+}
+
+/**
+ * Authenticates the Flex token, requires the supervisor or admin role (SPEC 5.2), then builds
+ * the report. Error messages are written for supervisors, not developers.
+ */
+export async function handleRoutingReport(
+  event: Event,
+  deps: HandlerDeps,
+): Promise<HandlerResponse<RoutingReport>> {
+  const denied = await authorize(event, deps);
+  if (denied) return denied;
   try {
-    const data = await fetchRoutingData(deps.client, deps.workspaceSid, event.taskSid);
+    const data = await fetchRoutingData(deps.client, deps.workspaceSid, event.taskSid as string);
     return { status: 200, body: buildReport(data, deps.now?.()) };
   } catch (e) {
-    if (e instanceof ReportError) return fail(422, 'cannot_explain', e.message);
-    const status = (e as { status?: number }).status;
-    if (status === 429)
-      return fail(
-        503,
-        'rate_limited',
-        'Twilio is rate limiting requests. Wait a few seconds and try again.',
-      );
-    console.error('routing-report failed', (e as Error).message);
-    return fail(
-      500,
-      'internal',
-      'Something went wrong while reading TaskRouter. Try again; if it keeps happening, check the Function logs.',
+    return mapError(e, 'routing-report');
+  }
+}
+
+/** SPEC 5.3: compares our evaluator with TaskRouter's own. Same auth as the report. */
+export async function handleRoutingVerify(
+  event: Event,
+  deps: HandlerDeps,
+): Promise<HandlerResponse<VerifyReport>> {
+  const denied = await authorize(event, deps);
+  if (denied) return denied;
+  try {
+    const data = await fetchRoutingData(
+      deps.client,
+      deps.workspaceSid,
+      event.taskSid as string,
+      10,
+      {
+        includeChannels: false,
+      },
     );
+    const lister = deps.lister ?? twilioWorkerLister(deps.client, deps.workspaceSid);
+    const body = await verifyTask(data, lister, {
+      probes: event.probes === 'true',
+      now: deps.now,
+    });
+    return { status: 200, body };
+  } catch (e) {
+    return mapError(e, 'routing-verify');
   }
 }

@@ -48,7 +48,7 @@ const tryParse = (expr: string): Parsed => {
 };
 
 /** What TaskRouter exposes on every worker besides its attributes. */
-const workerContext = (w: RoutingData['workers'][number]): Record<string, Value> => ({
+export const workerContext = (w: RoutingData['workers'][number]): Record<string, Value> => ({
   ...(w.attributes as Record<string, Value>),
   sid: w.sid,
   friendly_name: w.friendlyName,
@@ -56,7 +56,7 @@ const workerContext = (w: RoutingData['workers'][number]): Record<string, Value>
   activity_name: w.activityName,
 });
 
-interface Step {
+export interface Step {
   queueSid: string;
   queueName: string;
   queueTargetWorkers: string;
@@ -65,7 +65,7 @@ interface Step {
   timeout: number | null;
 }
 
-interface WorkerStepEval {
+export interface WorkerStepEval {
   queueMatch: boolean;
   queueClauses: string[];
   targetMatch: boolean;
@@ -73,7 +73,7 @@ interface WorkerStepEval {
   activityAvailable: boolean;
 }
 
-interface Analysis {
+export interface Analysis {
   filterTrace: FilterTraceEntry[];
   steps: Step[];
   /** evals[workerIndex][stepIndex] */
@@ -81,7 +81,7 @@ interface Analysis {
   warnings: string[];
 }
 
-function analyse(data: RoutingData): Analysis {
+export function analyse(data: RoutingData): Analysis {
   const warnings: string[] = [];
   const config = data.workflow.configuration as RawConfig;
   const routing = config?.task_routing;

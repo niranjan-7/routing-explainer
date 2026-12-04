@@ -17,3 +17,5 @@ export type {
   TruthyNode,
   Value,
 } from './ast';
+export { render, RenderError } from './render';
+export type { RenderOptions } from './render';

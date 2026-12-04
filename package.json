@@ -9,7 +9,8 @@
   "workspaces": [
     "packages/*",
     "scripts",
-    "serverless"
+    "serverless",
+    "plugin-routing-explainer"
   ],
   "scripts": {
     "lint": "eslint .",

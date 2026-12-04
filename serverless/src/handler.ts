@@ -2,7 +2,7 @@ import type { Twilio } from 'twilio';
 import { fetchRoutingData } from './fetch';
 import { buildReport, ReportError } from './report';
 import { twilioWorkerLister } from './twilio-lister';
-import type { ErrorBody, RoutingReport, VerifyReport } from './types';
+import type { ErrorBody, PendingTasksResponse, RoutingReport, VerifyReport } from './types';
 import { verifyTask, type WorkerLister } from './verify';
 
 export interface TokenResult {
@@ -40,7 +40,11 @@ const fail = (status: number, code: string, message: string): HandlerResponse<ne
 });
 
 /** Token, role and SID checks shared by every Function. Returns an error response, or null. */
-async function authorize(event: Event, deps: HandlerDeps): Promise<HandlerResponse<never> | null> {
+async function authorize(
+  event: Event,
+  deps: HandlerDeps,
+  needTask = true,
+): Promise<HandlerResponse<never> | null> {
   if (!event.Token)
     return fail(401, 'missing_token', 'Sign-in token missing. Reload Flex and try again.');
 
@@ -60,7 +64,7 @@ async function authorize(event: Event, deps: HandlerDeps): Promise<HandlerRespon
   if (!(result.roles ?? []).some((r) => ALLOWED_ROLES.includes(r))) {
     return fail(403, 'forbidden', 'Only supervisors and admins can use the Routing Explainer.');
   }
-  if (!event.taskSid || !TASK_SID.test(event.taskSid)) {
+  if (needTask && (!event.taskSid || !TASK_SID.test(event.taskSid))) {
     return fail(
       400,
       'bad_task_sid',
@@ -130,5 +134,40 @@ export async function handleRoutingVerify(
     return { status: 200, body };
   } catch (e) {
     return mapError(e, 'routing-verify');
+  }
+}
+
+const PENDING_LIMIT = 50;
+
+/** Lists tasks still waiting to be routed, oldest first, for the plugin's task picker. */
+export async function handleRoutingTasks(
+  event: Event,
+  deps: HandlerDeps,
+): Promise<HandlerResponse<PendingTasksResponse>> {
+  const denied = await authorize(event, deps, false);
+  if (denied) return denied;
+  try {
+    const tasks = await deps.client.taskrouter.v1.workspaces(deps.workspaceSid).tasks.list({
+      assignmentStatus: ['pending', 'reserved'],
+      ordering: 'DateCreated:asc',
+      limit: PENDING_LIMIT + 1,
+    });
+    return {
+      status: 200,
+      body: {
+        generatedAt: (deps.now?.() ?? new Date()).toISOString(),
+        hasMore: tasks.length > PENDING_LIMIT,
+        tasks: tasks.slice(0, PENDING_LIMIT).map((t) => ({
+          sid: t.sid,
+          status: t.assignmentStatus,
+          channel: t.taskChannelUniqueName,
+          ageSeconds: t.age,
+          priority: t.priority,
+          queueName: t.taskQueueFriendlyName ?? null,
+        })),
+      },
+    };
+  } catch (e) {
+    return mapError(e, 'routing-tasks');
   }
 }

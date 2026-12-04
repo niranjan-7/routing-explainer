@@ -15,3 +15,6 @@ Thumbs.db
 
 # Written by scripts/seed-demo.ts: records the demo workspace it created
 scripts/.seed-state.json
+plugin-routing-explainer/harness/dist/
+plugin-routing-explainer/public/appConfig.js
+plugin-routing-explainer/build/

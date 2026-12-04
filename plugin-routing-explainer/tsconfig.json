@@ -1,0 +1,17 @@
+{
+  "extends": "../tsconfig.base.json",
+  "compilerOptions": {
+    "target": "ES2019",
+    "module": "ESNext",
+    "moduleResolution": "Node",
+    "lib": ["DOM", "DOM.Iterable", "ES2022"],
+    "jsx": "react",
+    "noEmit": true,
+    "declaration": false,
+    "isolatedModules": true,
+    "types": ["jest", "node", "@testing-library/jest-dom"],
+    "baseUrl": ".",
+    "paths": { "@routing-explainer/expr": ["../packages/expr/src/index.ts"] }
+  },
+  "include": ["src", "test", "harness"]
+}

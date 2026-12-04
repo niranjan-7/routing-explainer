@@ -167,3 +167,22 @@ export interface VerifyReport {
 export interface RoutingVerifyRequest extends RoutingReportRequest {
   probes?: string;
 }
+
+// ---------------------------------------------------------------------------------------------
+// /routing-tasks: the pending-task picker in the plugin (SPEC 5.4; not in SPEC section 3)
+
+export interface PendingTask {
+  sid: string;
+  status: string;
+  channel: string;
+  ageSeconds: number;
+  priority: number;
+  queueName: string | null;
+}
+
+export interface PendingTasksResponse {
+  generatedAt: string;
+  tasks: PendingTask[];
+  /** More pending tasks exist than were returned. */
+  hasMore: boolean;
+}

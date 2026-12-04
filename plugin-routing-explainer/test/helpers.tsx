@@ -1,0 +1,27 @@
+import * as React from 'react';
+import { render } from '@testing-library/react';
+import { Theme } from '@twilio-paste/core/theme';
+import type { Api } from '../src/api';
+import { buildReport } from '../../serverless/src/report';
+import { dataFor } from '../../serverless/test/fixtures';
+import type { ScenarioKey } from '../../scripts/lib/demo-plan';
+import type { RoutingReport } from '../src/types';
+
+export const SID = 'WT' + 'a'.repeat(32);
+
+export const reportFor = (key: ScenarioKey): RoutingReport =>
+  buildReport(dataFor(key), new Date('2026-12-04T10:20:00Z'));
+
+export function fakeApi(over: Partial<Api> = {}): Api {
+  return {
+    report: jest.fn().mockRejectedValue(new Error('report not stubbed')),
+    verify: jest.fn().mockRejectedValue(new Error('verify not stubbed')),
+    pendingTasks: jest
+      .fn()
+      .mockResolvedValue({ generatedAt: '2026-12-04T10:20:00Z', tasks: [], hasMore: false }),
+    ...over,
+  } as Api;
+}
+
+export const renderWithTheme = (ui: React.ReactElement) =>
+  render(<Theme.Provider theme="default">{ui}</Theme.Provider>);

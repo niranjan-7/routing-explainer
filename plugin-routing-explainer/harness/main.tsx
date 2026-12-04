@@ -1,0 +1,54 @@
+/**
+ * Browser harness: renders the real ExplainerView with Paste, against a fake Api that serves
+ * reports built by the real report builder from the seeded demo plan. Not part of the plugin.
+ */
+import * as React from 'react';
+import { render } from 'react-dom';
+import { Theme } from '@twilio-paste/core/theme';
+import type { Api } from '../src/api';
+import { selectTask } from '../src/selection';
+import { ExplainerView } from '../src/views/ExplainerView';
+import type { RoutingReport } from '../src/types';
+
+let all: Record<string, RoutingReport> = {};
+let keys: string[] = [];
+const sidOf = (key: string) => 'WT' + keys.indexOf(key).toString(16).padStart(2, '0').repeat(16);
+const bySid = () => new Map(keys.map((k) => [sidOf(k), all[k]!]));
+
+const api: Api = {
+  pendingTasks: async () => ({
+    generatedAt: new Date().toISOString(),
+    hasMore: false,
+    tasks: Object.entries(all).map(([key, r]) => ({
+      sid: sidOf(key),
+      channel: r.task.channel,
+      queueName: r.task.queueName,
+      ageSeconds: r.task.ageSeconds,
+      priority: r.task.priority,
+      status: r.task.assignmentStatus,
+    })),
+  }),
+  report: async (sid) => {
+    await new Promise((r) => setTimeout(r, 200));
+    const r = bySid().get(sid);
+    if (!r) throw new Error('unknown');
+    return r;
+  },
+  verify: async () => {
+    throw new Error('Verify needs a live TaskRouter workspace; not available in the harness.');
+  },
+};
+
+async function main() {
+  all = (await (await fetch('reports.json')).json()) as Record<string, RoutingReport>;
+  keys = Object.keys(all);
+  const wanted = new URLSearchParams(location.search).get('task');
+  if (wanted && all[wanted]) selectTask(sidOf(wanted));
+  render(
+    <Theme.Provider theme="default">
+      <ExplainerView api={api} />
+    </Theme.Provider>,
+    document.getElementById('root'),
+  );
+}
+void main();

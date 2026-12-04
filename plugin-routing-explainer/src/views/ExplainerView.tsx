@@ -1,0 +1,161 @@
+import * as React from 'react';
+import { Alert } from '@twilio-paste/core/alert';
+import { Box } from '@twilio-paste/core/box';
+import { Button } from '@twilio-paste/core/button';
+import { Heading } from '@twilio-paste/core/heading';
+import { Input } from '@twilio-paste/core/input';
+import { Label } from '@twilio-paste/core/label';
+import { Separator } from '@twilio-paste/core/separator';
+import { Spinner } from '@twilio-paste/core/spinner';
+import { Text } from '@twilio-paste/core/text';
+import { ApiError, type Api } from '../api';
+import { FilterTrace } from '../components/FilterTrace';
+import { PendingTasks } from '../components/PendingTasks';
+import { TargetTrace } from '../components/TargetTrace';
+import { TaskSummary } from '../components/TaskSummary';
+import { VerdictBanner } from '../components/VerdictBanner';
+import { VerifyPanel } from '../components/VerifyPanel';
+import { WorkerMatrix } from '../components/WorkerMatrix';
+import { useSelectedTask } from '../selection';
+import type { RoutingReport } from '../types';
+
+type State =
+  | { kind: 'idle' }
+  | { kind: 'loading'; sid: string }
+  | { kind: 'error'; sid: string; message: string }
+  | { kind: 'done'; report: RoutingReport };
+
+const SID = /^WT[0-9a-fA-F]{32}$/;
+
+/** "Why isn't this task routing?": pick a task, read the answer. */
+export const ExplainerView: React.FC<{ api: Api }> = ({ api }) => {
+  const [input, setInput] = React.useState('');
+  const [state, setState] = React.useState<State>({ kind: 'idle' });
+  const [inputError, setInputError] = React.useState<string | null>(null);
+  const request = React.useRef(0);
+  const selected = useSelectedTask();
+
+  const explain = React.useCallback(
+    async (rawSid: string) => {
+      const sid = rawSid.trim();
+      if (!SID.test(sid)) {
+        setInputError('A task SID starts with WT and is 34 characters long, for example WT0123…');
+        return;
+      }
+      setInputError(null);
+      setInput(sid);
+      const id = ++request.current;
+      setState({ kind: 'loading', sid });
+      try {
+        const report = await api.report(sid);
+        if (id === request.current) setState({ kind: 'done', report });
+      } catch (e) {
+        if (id === request.current) {
+          setState({
+            kind: 'error',
+            sid,
+            message: e instanceof ApiError ? e.message : 'Something went wrong. Try again.',
+          });
+        }
+      }
+    },
+    [api],
+  );
+
+  // Another part of Flex (a task canvas button) asked to open a task.
+  React.useEffect(() => {
+    if (selected) void explain(selected.sid);
+  }, [selected, explain]);
+
+  const currentSid =
+    state.kind === 'done' ? state.report.task.sid : state.kind === 'idle' ? null : state.sid;
+
+  return (
+    <Box padding="space70" maxWidth="size90" style={{ overflowY: 'auto', height: '100%' }}>
+      <Heading as="h2" variant="heading30">
+        Routing Explainer
+      </Heading>
+      <Text as="p">Why isn't this task routing? Pick a waiting task, or paste a task SID.</Text>
+
+      <Box
+        as="form"
+        display="flex"
+        alignItems="flex-end"
+        columnGap="space40"
+        marginBottom="space50"
+        onSubmit={(e: React.FormEvent) => {
+          e.preventDefault();
+          void explain(input);
+        }}
+      >
+        <Box flexGrow={1}>
+          <Label htmlFor="task-sid">Task SID</Label>
+          <Input
+            id="task-sid"
+            type="text"
+            value={input}
+            placeholder="WT…"
+            onChange={(e) => setInput(e.target.value)}
+            hasError={inputError !== null}
+            autoComplete="off"
+            spellCheck={false}
+          />
+        </Box>
+        <Button
+          variant="primary"
+          type="submit"
+          disabled={input.trim() === '' || state.kind === 'loading'}
+        >
+          Explain
+        </Button>
+      </Box>
+      {inputError && (
+        <Box marginBottom="space40">
+          <Alert variant="error">
+            <Text as="p">{inputError}</Text>
+          </Alert>
+        </Box>
+      )}
+
+      <PendingTasks api={api} selectedSid={currentSid} onExplain={(sid) => void explain(sid)} />
+      <Separator orientation="horizontal" verticalSpacing="space70" />
+
+      {state.kind === 'idle' && (
+        <Text as="p" data-testid="empty-state">
+          Nothing selected yet. Choose a waiting task above to see why it is stuck.
+        </Text>
+      )}
+      {state.kind === 'loading' && (
+        <Box display="flex" columnGap="space30" alignItems="center" data-testid="loading">
+          <Spinner decorative={false} title="Working out the routing" />
+          <Text as="span">Reading task {state.sid} and the workers…</Text>
+        </Box>
+      )}
+      {state.kind === 'error' && (
+        <Alert variant="error">
+          <Text as="p" fontWeight="fontWeightSemibold">
+            Could not explain {state.sid}
+          </Text>
+          <Text as="p">{state.message}</Text>
+          <Button variant="secondary" size="small" onClick={() => void explain(state.sid)}>
+            Try again
+          </Button>
+        </Alert>
+      )}
+      {state.kind === 'done' && (
+        <Box display="flex" flexDirection="column" rowGap="space70" data-testid="report">
+          <VerdictBanner report={state.report} />
+          <TaskSummary report={state.report} />
+          <FilterTrace entries={state.report.filterTrace} />
+          <TargetTrace targets={state.report.targetTrace} queues={state.report.queues} />
+          <WorkerMatrix
+            workers={state.report.workers}
+            targets={state.report.targetTrace}
+            focusTarget={state.report.currentTargetIndex}
+          />
+          <VerifyPanel api={api} taskSid={state.report.task.sid} />
+        </Box>
+      )}
+    </Box>
+  );
+};

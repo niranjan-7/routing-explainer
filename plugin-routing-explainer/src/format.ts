@@ -1,0 +1,41 @@
+import type { Reason, TargetStatus, VerifyOutcome } from './types';
+
+export function formatDuration(totalSeconds: number): string {
+  const s = Math.max(0, Math.round(totalSeconds));
+  if (s < 60) return `${s}s`;
+  const m = Math.floor(s / 60);
+  if (m < 60) return `${m}m ${String(s % 60).padStart(2, '0')}s`;
+  const h = Math.floor(m / 60);
+  return `${h}h ${String(m % 60).padStart(2, '0')}m`;
+}
+
+/** One plain-English line per reason a worker cannot take the task. */
+export function reasonText(r: Reason): string {
+  switch (r.code) {
+    case 'expression_failed': {
+      const where = r.scope === 'queue' ? 'Queue expression' : 'Step expression';
+      return `${where} not met: ${r.clauses.join('; ') || 'no clause details'}`;
+    }
+    case 'activity_unavailable':
+      return `Activity is "${r.activityName}", which is not available`;
+    case 'no_capacity':
+      return `At ${r.channel} capacity (${r.assigned}/${r.configured})`;
+    case 'channel_unavailable':
+      return `${r.channel} channel is unavailable for this worker`;
+  }
+}
+
+export const STATUS_LABEL: Record<TargetStatus, string> = {
+  current: 'Task is here now',
+  passed: 'Passed',
+  skipped: 'Skipped',
+  upcoming: 'Not reached yet',
+};
+
+export const OUTCOME_LABEL: Record<VerifyOutcome, string> = {
+  agree: 'Agrees',
+  disagree: 'Disagrees',
+  not_verifiable: 'Could not verify',
+  twilio_rejected: 'TaskRouter rejected it',
+  we_reject: 'We reject it, TaskRouter accepts it',
+};

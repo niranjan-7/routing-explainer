@@ -133,3 +133,55 @@ describe('ExplainerView', () => {
     expect(api.report).toHaveBeenCalledWith(sid);
   });
 });
+
+describe('Timeline', () => {
+  const run = async (timeline: jest.Mock) => {
+    renderWithTheme(
+      <ExplainerView
+        api={fakeApi({ report: jest.fn().mockResolvedValue(reportFor('allOffline')), timeline })}
+      />,
+    );
+    await explain();
+    await screen.findByTestId('report');
+  };
+
+  it('shows events with their tone, and asks for the report task', async () => {
+    const timeline = jest.fn().mockResolvedValue({
+      generatedAt: '2026-12-04T10:20:00Z',
+      note: null,
+      events: [
+        {
+          at: '2026-12-04T10:00:00.000Z',
+          eventType: 'task.created',
+          label: 'Task created',
+          tone: 'info',
+        },
+        {
+          at: '2026-12-04T10:02:00.000Z',
+          eventType: 'reservation.timeout',
+          label: 'Reservation timed out',
+          tone: 'bad',
+        },
+      ],
+    });
+    await run(timeline);
+    expect(await screen.findByText('Reservation timed out')).toBeInTheDocument();
+    expect(screen.getByText('10:02:00 UTC')).toBeInTheDocument();
+    expect(timeline).toHaveBeenCalledWith(reportFor('allOffline').task.sid);
+  });
+
+  it('shows the note when there are no events', async () => {
+    await run(
+      jest
+        .fn()
+        .mockResolvedValue({ generatedAt: 'x', events: [], note: 'No events found. 30 days.' }),
+    );
+    expect(await screen.findByText(/No events found/)).toBeInTheDocument();
+  });
+
+  it('a timeline failure does not hide the report', async () => {
+    await run(jest.fn().mockRejectedValue(new ApiError('Events unavailable.', 'internal', 500)));
+    expect(await screen.findByText('Events unavailable.')).toBeInTheDocument();
+    expect(screen.getByTestId('verdict')).toBeInTheDocument();
+  });
+});

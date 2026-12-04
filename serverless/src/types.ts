@@ -186,3 +186,22 @@ export interface PendingTasksResponse {
   /** More pending tasks exist than were returned. */
   hasMore: boolean;
 }
+
+/** One TaskRouter event for the task, worded for supervisors (M6). */
+export interface TimelineEvent {
+  at: string;
+  eventType: string;
+  /** Plain-English line, e.g. "Entered queue General". */
+  label: string;
+  tone: 'info' | 'good' | 'bad';
+  /** Resolved names only (queue, worker); never task or worker attributes. */
+  queueName?: string;
+  workerName?: string;
+}
+
+export interface TimelineResponse {
+  generatedAt: string;
+  events: TimelineEvent[];
+  /** Events older than TaskRouter's 30 day retention, or past our cap, are not shown. */
+  note: string | null;
+}

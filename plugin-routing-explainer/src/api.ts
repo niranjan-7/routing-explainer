@@ -1,4 +1,10 @@
-import type { ErrorBody, PendingTasksResponse, RoutingReport, VerifyReport } from './types';
+import type {
+  ErrorBody,
+  PendingTasksResponse,
+  RoutingReport,
+  TimelineResponse,
+  VerifyReport,
+} from './types';
 
 /** An error with a message already written for a supervisor. */
 export class ApiError extends Error {
@@ -16,6 +22,7 @@ export interface Api {
   report(taskSid: string): Promise<RoutingReport>;
   verify(taskSid: string, probes: boolean): Promise<VerifyReport>;
   pendingTasks(): Promise<PendingTasksResponse>;
+  timeline(taskSid: string): Promise<TimelineResponse>;
 }
 
 export interface ApiOptions {
@@ -83,5 +90,6 @@ export function createApi(opts: ApiOptions): Api {
     verify: (taskSid, probes) =>
       post<VerifyReport>('routing-verify', { taskSid, ...(probes ? { probes: 'true' } : {}) }),
     pendingTasks: () => post<PendingTasksResponse>('routing-tasks', {}),
+    timeline: (taskSid) => post<TimelineResponse>('routing-timeline', { taskSid }),
   };
 }

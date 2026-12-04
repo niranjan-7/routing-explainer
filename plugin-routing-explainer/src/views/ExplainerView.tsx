@@ -12,6 +12,7 @@ import { ApiError, type Api } from '../api';
 import { FilterTrace } from '../components/FilterTrace';
 import { PendingTasks } from '../components/PendingTasks';
 import { TargetTrace } from '../components/TargetTrace';
+import { Timeline } from '../components/Timeline';
 import { TaskSummary } from '../components/TaskSummary';
 import { VerdictBanner } from '../components/VerdictBanner';
 import { VerifyPanel } from '../components/VerifyPanel';
@@ -153,6 +154,7 @@ export const ExplainerView: React.FC<{ api: Api }> = ({ api }) => {
             targets={state.report.targetTrace}
             focusTarget={state.report.currentTargetIndex}
           />
+          <Timeline api={api} taskSid={state.report.task.sid} />
           <VerifyPanel api={api} taskSid={state.report.task.sid} />
         </Box>
       )}

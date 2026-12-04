@@ -2,7 +2,14 @@ import type { Twilio } from 'twilio';
 import { fetchRoutingData } from './fetch';
 import { buildReport, ReportError } from './report';
 import { twilioWorkerLister } from './twilio-lister';
-import type { ErrorBody, PendingTasksResponse, RoutingReport, VerifyReport } from './types';
+import { buildTimeline, workerSidOf, type RawEvent } from './timeline';
+import type {
+  ErrorBody,
+  PendingTasksResponse,
+  RoutingReport,
+  TimelineResponse,
+  VerifyReport,
+} from './types';
 import { verifyTask, type WorkerLister } from './verify';
 
 export interface TokenResult {
@@ -169,5 +176,64 @@ export async function handleRoutingTasks(
     };
   } catch (e) {
     return mapError(e, 'routing-tasks');
+  }
+}
+
+const EVENT_CAP = 500;
+/** TaskRouter keeps events 30 days and answers 400 for a StartDate older than that. */
+const RETENTION_DAYS = 30; // https://www.twilio.com/docs/taskrouter/api/event
+const WORKER_NAME_CAP = 20;
+
+/** The task's TaskRouter events as a timeline (SPEC 2, stretch). Read-only. */
+export async function handleRoutingTimeline(
+  event: Event,
+  deps: HandlerDeps,
+): Promise<HandlerResponse<TimelineResponse>> {
+  const denied = await authorize(event, deps);
+  if (denied) return denied;
+  try {
+    const now = deps.now?.() ?? new Date();
+    const ws = deps.client.taskrouter.v1.workspaces(deps.workspaceSid);
+    const start = new Date(now.getTime() - (RETENTION_DAYS - 1) * 86_400_000);
+    const events = await ws.events.list({
+      taskSid: event.taskSid as string,
+      startDate: start,
+      pageSize: 100,
+      limit: EVENT_CAP + 1,
+    });
+    const raw: RawEvent[] = events.slice(0, EVENT_CAP).map((e) => ({
+      eventType: e.eventType,
+      eventDate: e.eventDate,
+      description: e.description,
+      resourceSid: e.resourceSid,
+      eventData: e.eventData,
+    }));
+    const queues: Record<string, string> = {};
+    for (const q of await ws.taskQueues.list({ limit: 200 })) queues[q.sid] = q.friendlyName;
+    const workers: Record<string, string> = {};
+    const wanted = [...new Set(raw.map(workerSidOf).filter((x): x is string => !!x))];
+    for (const sid of wanted.slice(0, WORKER_NAME_CAP)) {
+      try {
+        workers[sid] = (await ws.workers(sid).fetch()).friendlyName;
+      } catch {
+        /* a deleted worker just stays unnamed */
+      }
+    }
+    const note =
+      events.length > EVENT_CAP
+        ? `Showing the first ${EVENT_CAP} events.`
+        : raw.length === 0
+          ? `No events found. TaskRouter keeps events for ${RETENTION_DAYS} days, so older tasks have none.`
+          : null;
+    return {
+      status: 200,
+      body: {
+        generatedAt: now.toISOString(),
+        events: buildTimeline(raw, { queues, workers }),
+        note,
+      },
+    };
+  } catch (e) {
+    return mapError(e, 'routing-timeline');
   }
 }

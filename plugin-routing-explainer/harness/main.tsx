@@ -34,6 +34,30 @@ const api: Api = {
     if (!r) throw new Error('unknown');
     return r;
   },
+  timeline: async (sid) => {
+    const r = bySid().get(sid) ?? Object.values(all)[0]!;
+    const t0 = Date.parse('2026-12-04T10:00:00Z');
+    const at = (s: number) => new Date(t0 + s * 1000).toISOString();
+    return {
+      generatedAt: new Date().toISOString(),
+      note: null,
+      events: [
+        { at: at(0), eventType: 'task.created', label: 'Task created', tone: 'info' },
+        {
+          at: at(1),
+          eventType: 'task-queue.entered',
+          label: `Entered queue ${r.task.queueName ?? ''}`.trim(),
+          tone: 'info',
+        },
+        {
+          at: at(120),
+          eventType: 'reservation.timeout',
+          label: 'Reservation timed out',
+          tone: 'bad',
+        },
+      ],
+    };
+  },
   verify: async () => {
     throw new Error('Verify needs a live TaskRouter workspace; not available in the harness.');
   },

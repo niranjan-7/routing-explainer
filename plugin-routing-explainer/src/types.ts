@@ -10,6 +10,8 @@ export type {
   RoutingReport,
   TargetStatus,
   TargetTraceEntry,
+  TimelineEvent,
+  TimelineResponse,
   Verdict,
   VerifyCheck,
   VerifyOutcome,

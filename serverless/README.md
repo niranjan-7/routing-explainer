@@ -58,6 +58,15 @@ the behaviours the docs leave open: missing attributes, type mismatches, case ru
 prefix `NOT`, and the `>-` and `<-` operators the TaskQueue docs mention. They never affect the main
 verdict. Run them once on a dev workspace and update `packages/expr` for anything that disagrees.
 
+## `/routing-timeline` (M6)
+
+`POST { Token, taskSid }` returns the task's TaskRouter events as `{ events, note }`, oldest first,
+read-only, same auth. Source: https://www.twilio.com/docs/taskrouter/api/event (events kept 30 days;
+a `StartDate` older than 30 days is a 400, so we ask for the last 29) and
+https://www.twilio.com/docs/taskrouter/api/event/reference (event types). Unverified: result order
+(we sort), `event_data` key names for queue/reservation events (we try `task_queue_sid`,
+`worker_sid`; names are simply omitted if absent), and whether Events are on by default.
+
 ## How the current step is chosen
 
 1. Walk the matching filter's targets, adding each `timeout`; the task's age picks the step.

@@ -16,6 +16,9 @@ export function fakeApi(over: Partial<Api> = {}): Api {
   return {
     report: jest.fn().mockRejectedValue(new Error('report not stubbed')),
     verify: jest.fn().mockRejectedValue(new Error('verify not stubbed')),
+    timeline: jest
+      .fn()
+      .mockResolvedValue({ generatedAt: '2026-12-04T10:20:00Z', events: [], note: null }),
     pendingTasks: jest
       .fn()
       .mockResolvedValue({ generatedAt: '2026-12-04T10:20:00Z', tasks: [], hasMore: false }),

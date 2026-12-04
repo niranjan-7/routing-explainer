@@ -12,3 +12,6 @@ serverless/.env
 .DS_Store
 Thumbs.db
 .claude/settings.local.json
+
+# Written by scripts/seed-demo.ts: records the demo workspace it created
+scripts/.seed-state.json

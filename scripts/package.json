@@ -1,0 +1,17 @@
+{
+  "name": "@routing-explainer/scripts",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Demo workspace seed/teardown for Routing Explainer",
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "jest",
+    "seed": "tsx --env-file=../serverless/.env seed-demo.ts",
+    "seed:dry-run": "tsx seed-demo.ts --dry-run",
+    "teardown": "tsx --env-file=../serverless/.env seed-demo.ts --teardown"
+  },
+  "dependencies": {
+    "@routing-explainer/expr": "*",
+    "twilio": "^5.4.0"
+  }
+}

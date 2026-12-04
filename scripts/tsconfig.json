@@ -1,0 +1,10 @@
+{
+  "extends": "../tsconfig.base.json",
+  "compilerOptions": {
+    "noEmit": true,
+    "types": ["jest", "node"],
+    "paths": { "@routing-explainer/expr": ["../packages/expr/src/index.ts"] },
+    "baseUrl": "."
+  },
+  "include": ["*.ts", "lib", "test"]
+}

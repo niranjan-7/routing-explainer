@@ -1,0 +1,22 @@
+{
+  "name": "@routing-explainer/serverless",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Twilio Functions for Routing Explainer (/routing-report, /routing-verify)",
+  "scripts": {
+    "build": "esbuild functions/*.ts --bundle --platform=node --target=node18 --outdir=dist/functions",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "jest",
+    "start": "npm run build && twilio-run start --functions-folder dist/functions --env .env"
+  },
+  "dependencies": {
+    "@routing-explainer/expr": "*",
+    "twilio": "^5.4.0",
+    "twilio-flex-token-validator": "^1.5.9"
+  },
+  "devDependencies": {
+    "@twilio-labs/serverless-runtime-types": "^4.0.1",
+    "esbuild": "^0.24.0",
+    "twilio-run": "^4.0.0"
+  }
+}

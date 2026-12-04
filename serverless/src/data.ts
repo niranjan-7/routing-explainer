@@ -1,0 +1,44 @@
+import type { JsonValue } from './types';
+
+/** Everything the report builder needs, already fetched. Pure data: no Twilio types. */
+export interface RoutingData {
+  task: {
+    sid: string;
+    attributes: Record<string, JsonValue>;
+    assignmentStatus: string;
+    channel: string;
+    ageSeconds: number;
+    priority: number;
+    dateCreated: string;
+    /** The queue TaskRouter says the task is in now (null once assigned/canceled). */
+    queueSid: string | null;
+    queueName: string | null;
+  };
+  workflow: { sid: string; friendlyName: string; configuration: unknown };
+  queues: {
+    sid: string;
+    friendlyName: string;
+    targetWorkers: string;
+    maxReservedWorkers: number;
+    taskOrder: 'FIFO' | 'LIFO';
+  }[];
+  activities: { sid: string; friendlyName: string; available: boolean }[];
+  workers: {
+    sid: string;
+    friendlyName: string;
+    activitySid: string;
+    activityName: string;
+    attributes: Record<string, JsonValue>;
+  }[];
+  /**
+   * The worker's channel record for THE TASK'S CHANNEL, only for workers whose expressions and
+   * activity already pass (see `selectChannelCandidates`). `null` means the worker has no such
+   * channel record; a missing key means it was not looked up.
+   */
+  workerChannels: Record<
+    string,
+    { assigned: number; configured: number; available: boolean } | null
+  >;
+  /** Pending tasks in the task's current queue (excluding the task itself is not required). */
+  pendingTasks: { sid: string; priority: number; dateCreated: string }[];
+}

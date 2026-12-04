@@ -1,0 +1,117 @@
+/**
+ * Types shared by the Functions and the Flex plugin (SPEC 5.2). Type-only: no runtime imports,
+ * so the plugin can import this file without pulling in server code.
+ */
+
+export type JsonValue =
+  string | number | boolean | null | JsonValue[] | { [key: string]: JsonValue };
+
+export type Reason =
+  /** The queue's target_workers (scope 'queue') or the target expression (scope 'target') is false. */
+  | { code: 'expression_failed'; scope: 'queue' | 'target'; clauses: string[] }
+  | { code: 'activity_unavailable'; activityName: string }
+  | { code: 'no_capacity'; channel: string; assigned: number; configured: number }
+  | { code: 'channel_unavailable'; channel: string };
+
+export interface WorkerCell {
+  eligible: boolean;
+  reasons: Reason[];
+}
+
+export interface WorkerRow {
+  sid: string;
+  friendlyName: string;
+  activityName: string;
+  /** ONLY the attributes referenced by the expressions (privacy, SPEC 5.2). */
+  attributes: Record<string, JsonValue>;
+  /** One cell per entry in `targetTrace`, same order. */
+  cells: WorkerCell[];
+}
+
+export interface FilterTraceEntry {
+  kind: 'filter' | 'default';
+  /** Index in the workflow's filters; null for the default filter. */
+  index: number | null;
+  friendlyName: string | null;
+  expression: string | null;
+  /** The expression is true for this task (a later filter can match too but never wins). */
+  matched: boolean;
+  /** This is the filter TaskRouter uses: the first match, or the default filter. */
+  winner: boolean;
+  /** Smallest failing clauses, with actual values, when `matched` is false. */
+  failingClauses: string[];
+  parseError: string | null;
+}
+
+export type TargetStatus = 'current' | 'passed' | 'skipped' | 'upcoming';
+
+export interface TargetTraceEntry {
+  index: number;
+  queueSid: string;
+  queueName: string;
+  queueTargetWorkers: string;
+  targetExpression: string | null;
+  /** `(<target_workers>) AND (<target expression>)` */
+  combinedExpression: string;
+  skipIf: string | null;
+  /** Result of skip_if for this task; null when there is no skip_if. */
+  skipIfResult: boolean | null;
+  timeoutSeconds: number | null;
+  /** Cumulative offsets (seconds since the task was created) at which this step is active. */
+  startsAtSeconds: number;
+  endsAtSeconds: number | null;
+  status: TargetStatus;
+}
+
+export interface QueueFinding {
+  queueSid: string;
+  name: string;
+  maxReservedWorkers: number;
+  /** Workers whose attributes satisfy the queue's target_workers. */
+  matchingWorkers: number;
+  /** ...of which are in an available activity. */
+  availableMatchingWorkers: number;
+  /** 1-based position of this task among pending tasks in the queue; null if not in this queue. */
+  position: number | null;
+  tasksAhead: number | null;
+  problems: string[];
+}
+
+export interface Verdict {
+  /** Index into targetTrace the verdict is about; null if the task is past every step. */
+  targetIndex: number | null;
+  eligibleWorkers: number;
+  summary: string;
+}
+
+export interface RoutingReport {
+  generatedAt: string;
+  task: {
+    sid: string;
+    assignmentStatus: string;
+    channel: string;
+    ageSeconds: number;
+    priority: number;
+    queueSid: string | null;
+    queueName: string | null;
+    /** ONLY the task attributes referenced by the workflow and queue expressions. */
+    attributes: Record<string, JsonValue>;
+  };
+  workflow: { sid: string; friendlyName: string };
+  filterTrace: FilterTraceEntry[];
+  targetTrace: TargetTraceEntry[];
+  currentTargetIndex: number | null;
+  workers: WorkerRow[];
+  queues: QueueFinding[];
+  verdict: Verdict;
+  warnings: string[];
+}
+
+export interface RoutingReportRequest {
+  Token: string;
+  taskSid: string;
+}
+
+export interface ErrorBody {
+  error: { code: string; message: string };
+}

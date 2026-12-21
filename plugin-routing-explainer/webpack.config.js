@@ -1,7 +1,7 @@
 /**
  * flex-plugin passes its own webpack config through this file (its extension hook).
  *
- * flex-plugin 7 bundles webpack 4, whose parser predates `?.` and `??`, and Paste 21 ships both.
+ * flex-plugin 7 bundles webpack 4, whose parser predates `?.` and `??`, and Paste ships both.
  * Compile Paste down first. (Without this the build dies with "heap out of memory": flex-plugin's
  * error printer recurses forever on webpack's real message, "Module parse failed".)
  */

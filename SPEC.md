@@ -117,8 +117,10 @@ docs before implementing, and add anything missing):
     attributes; `task.x` refers to the task; `worker.x` is explicit
   - `skip_if` → `workers.available` and similar (check docs for supported
     variables)
-- Missing attributes evaluate like TaskRouter does (compare false, don't throw).
-  Confirm this behaviour empirically with the verify endpoint.
+- Missing attributes evaluate like TaskRouter does and never throw: a missing
+  attribute equals only another missing one, so `gone != "x"` is **true**;
+  every other comparison with it is false. (Observed live, December 2026; full
+  rules in `packages/expr/README.md`, rechecked by the verify endpoint.)
 
 **API:**
 
@@ -200,15 +202,17 @@ This is how we prove the parser is right, and it's a great demo talking point.
 
 ### 5.5 Demo seed script
 
-`scripts/seed-demo.ts` creates a separate demo workspace (never touch an
-existing one) with:
+`scripts/seed-demo.ts` creates a separate demo workspace. A Flex account allows
+only one workspace, so there `--into-workspace=WS…` adds the demo to the
+existing one instead, with the owner's OK. Every item is then prefixed
+`rxdemo_`, and nothing that was already there is changed or deleted. It creates:
 
 - Workers: varied `skills`, `languages`, `level`, and different activities and
   capacities
 - A workflow with 3 filters, multi-step targets with timeouts and a `skip_if`
 - 5 tasks, each stuck for a different reason: no skill match, everyone
   offline, chat capacity full, wrong task channel, and stuck behind a backlog
-- A `--teardown` flag that deletes everything it created
+- A `--teardown` flag that deletes everything it created, and nothing else
 
 ## 6. Milestones (stop for review after each)
 

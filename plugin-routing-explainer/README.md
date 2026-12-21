@@ -44,11 +44,14 @@ npm start -w plugin-routing-explainer          # Flex on http://localhost:3100 (
 For the Functions, `serverless/.env` must name the workspace to explain. An account without SSO signs in with "Log in with Twilio".
 `tools/start.js` works around `flex-plugin start` problems on Windows and leaves `~/.twilio-cli` alone.
 
+## Paste version
+
+Keep `@twilio-paste/core` 15 and `icons` 9: the versions Flex UI 2.19 uses itself and Twilio
+recommends for plugins (https://www.twilio.com/docs/flex/developer/ui/use-paste-with-a-plugin; core
+18 is the documented maximum).
+
 ## Known limits
 
-- Flex documents support for Paste core up to v18
-  (https://www.twilio.com/docs/flex/developer/ui/use-paste-with-a-plugin); we use v21. It rendered
-  correctly in Flex UI 2.19, but Twilio does not promise it.
 - The button on an agent's own task canvas has not been tried in Flex; the Teams view one has.
 
 ## Build

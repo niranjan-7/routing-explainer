@@ -17,7 +17,10 @@ export interface TaskRouterApi {
   createTaskChannel(ws: string, p: { friendlyName: string; uniqueName: string }): Promise<void>;
 
   createTaskQueue(ws: string, p: { friendlyName: string; targetWorkers: string }): Promise<Ref>;
-  createWorkflow(ws: string, p: { friendlyName: string; configuration: string }): Promise<Ref>;
+  createWorkflow(
+    ws: string,
+    p: { friendlyName: string; configuration: string; taskReservationTimeout?: number },
+  ): Promise<Ref>;
   createWorker(
     ws: string,
     p: { friendlyName: string; attributes: string; activitySid: string },

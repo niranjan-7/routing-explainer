@@ -39,9 +39,16 @@ that render all five scenarios from real `buildReport` output.
 - The plugin has **not been run inside a real Flex instance**: the extension points
   (`SideNav.Content`, `TaskCanvasHeader`, `Supervisor.TaskCanvasHeader`, `ViewCollection`) and the
   `SideLink` icon rendering are written from the Flex UI 2.x docs only.
-- `flex-plugin build` fails in this npm-workspaces checkout (`Cannot find module
-'webpack/lib/LoaderTargetPlugin'`, a hoisting problem in `@twilio/flex-plugin-scripts`). The
-  Twilio CLI is not installed here, so the spec's `flex:plugins:create` scaffold was not used.
-  Diagnosis: the hoisted root `webpack` is 5.x while `html-webpack-plugin@4` needs 4.x. Adding
-  `webpack@4.47.0` to the plugin or a root `overrides` entry did not fix it in a quick try, so both
-  were reverted. Next to try: build from a standalone checkout of the plugin (outside workspaces).
+
+## Build
+
+`npm run build -w plugin-routing-explainer` writes `build/plugin-routing-explainer.js`. Three things
+make `flex-plugin` 7 work in this npm-workspaces repo:
+
+- `webpack@4.47.0` is a root dev dependency; otherwise npm hoists webpack 5, which its plugins reject.
+- `tools/link-deps.js` (runs automatically) links the hoisted packages it reads from
+  `<plugin>/node_modules`.
+- `webpack.config.js` transpiles Paste, whose `?.`/`??` syntax webpack 4 cannot parse.
+
+If a build ever dies with "heap out of memory", suspect a normal compile error: flex-plugin's error
+printer recurses forever on some webpack messages.

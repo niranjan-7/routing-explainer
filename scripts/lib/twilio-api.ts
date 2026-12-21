@@ -1,17 +1,20 @@
 import twilio from 'twilio';
 import type { ChildKind, TaskRouterApi } from './api';
 
+/** SDK client from an API key if given, otherwise the auth token the local Functions already need. */
+export function createClient(env: NodeJS.ProcessEnv): twilio.Twilio {
+  const accountSid = env.TWILIO_ACCOUNT_SID || env.ACCOUNT_SID;
+  const { TWILIO_API_KEY: key, TWILIO_API_SECRET: secret, AUTH_TOKEN: token } = env;
+  if (accountSid && key && secret) return twilio(key, secret, { accountSid });
+  if (accountSid && token && token !== 'replace_me') return twilio(accountSid, token);
+  throw new Error(
+    'Missing credentials: set ACCOUNT_SID and AUTH_TOKEN (or an API key) in serverless/.env. Personal/dev account only.',
+  );
+}
+
 /** Adapter from the narrow `TaskRouterApi` to the Twilio Node SDK (twilio@5, taskrouter v1). */
 export function createTwilioApi(env: NodeJS.ProcessEnv): TaskRouterApi {
-  const accountSid = env.TWILIO_ACCOUNT_SID;
-  const apiKey = env.TWILIO_API_KEY;
-  const apiSecret = env.TWILIO_API_SECRET;
-  if (!accountSid || !apiKey || !apiSecret) {
-    throw new Error(
-      'Missing TWILIO_ACCOUNT_SID / TWILIO_API_KEY / TWILIO_API_SECRET. Copy serverless/.env.example to serverless/.env and fill it in (personal/dev account only).',
-    );
-  }
-  const tr = twilio(apiKey, apiSecret, { accountSid }).taskrouter.v1;
+  const tr = createClient(env).taskrouter.v1;
   const w = (sid: string) => tr.workspaces(sid);
 
   const children = (ws: string, kind: ChildKind) => {

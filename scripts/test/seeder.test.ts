@@ -1,5 +1,6 @@
 import type { ChildKind, TaskRouterApi } from '../lib/api';
 import { BACKLOG, DEMO_PREFIX, FILLERS, SCENARIOS, TASK_CHANNELS, WORKERS } from '../lib/demo-plan';
+import { COMPLEX_SCENARIOS, COMPLEX_WORKERS } from '../lib/complex-plan';
 import { demoWorkspaceName, seed, teardown, TeardownRefused, type SeedState } from '../lib/seeder';
 
 /** In-memory TaskRouter. Records every workspace SID it is called with. */
@@ -124,28 +125,30 @@ describe('seed', () => {
     const created = f.calls.filter((c) => c.startsWith('channel:'));
     expect(created).toEqual(TASK_CHANNELS.map((c) => `channel:${c}`));
     expect(f.calls.filter((c) => c.startsWith('wc:'))).toHaveLength(
-      WORKERS.length * TASK_CHANNELS.length,
+      (WORKERS.length + COMPLEX_WORKERS.length) * TASK_CHANNELS.length,
     );
     expect(f.calls).toContain('wc:WK_ann:sms:1:false');
     expect(f.calls).toContain('wc:WK_ben:sms:0:true');
     expect(f.calls).toContain('wc:WK_dev:chat:1:true');
     expect(Object.keys(state.tasks)).toHaveLength(
-      FILLERS.length + BACKLOG.length + SCENARIOS.length,
+      FILLERS.length + 1 + BACKLOG.length + SCENARIOS.length + COMPLEX_SCENARIOS.length,
     );
-    expect(Object.keys(state.workers)).toHaveLength(WORKERS.length);
+    expect(Object.keys(state.workers)).toHaveLength(WORKERS.length + COMPLEX_WORKERS.length);
     expect(state.workflowSid).toBe('WW1');
   });
 
   it('accepts every filler, and creates fillers before backlog before scenarios', async () => {
     const f = fakeApi();
     const state = await seed(f.api, { now: fixedNow, sleep: noSleep });
-    expect(f.accepted).toHaveLength(FILLERS.length);
+    expect(f.accepted).toHaveLength(FILLERS.length + 1); // + the complex workflow's filler
     const order = Object.keys(state.tasks);
     expect(order.slice(0, FILLERS.length)).toEqual(FILLERS.map((x) => x.key));
-    expect(order.slice(FILLERS.length, FILLERS.length + BACKLOG.length)).toEqual(
+    expect(order[FILLERS.length]).toBe('filler_claims');
+    expect(order.slice(FILLERS.length + 1, FILLERS.length + 1 + BACKLOG.length)).toEqual(
       BACKLOG.map((x) => x.key),
     );
-    expect(order.slice(-1)).toEqual(['backlog']);
+    expect(order.slice(-COMPLEX_SCENARIOS.length)).toEqual(COMPLEX_SCENARIOS.map((x) => x.key));
+    expect(order[order.length - COMPLEX_SCENARIOS.length - 1]).toBe('backlog');
     expect(f.calls.filter((c) => c === 'task:sms')).toHaveLength(1);
   });
 

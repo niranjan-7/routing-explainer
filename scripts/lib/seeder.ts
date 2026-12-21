@@ -1,5 +1,15 @@
 import type { TaskRouterApi } from './api';
 import {
+  buildComplexConfiguration,
+  COMPLEX_FILLER,
+  COMPLEX_QUEUES,
+  COMPLEX_SCENARIOS,
+  COMPLEX_WORKERS,
+  RESERVATION_TIMEOUT_SECONDS,
+  type ComplexQueueKey,
+  type ComplexTask,
+} from './complex-plan';
+import {
   BACKLOG,
   buildWorkflowConfiguration,
   DEMO_PREFIX,
@@ -10,6 +20,7 @@ import {
   WORKERS,
   type ChannelKey,
   type DemoTask,
+  type DemoWorker,
   type QueueKey,
 } from './demo-plan';
 
@@ -19,6 +30,8 @@ export interface SeedState {
   friendlyName: string;
   createdAt: string;
   workflowSid: string;
+  /** The second workflow, from complex-plan.ts. */
+  complexWorkflowSid?: string;
   queues: Record<string, string>;
   workers: Record<string, string>;
   tasks: Record<string, string>;
@@ -91,24 +104,49 @@ export async function seed(api: TaskRouterApi, opts: SeedOptions = {}): Promise<
     });
     state.workflowSid = workflow.sid;
 
+    const complexQueueSids = {} as Record<ComplexQueueKey, string>;
+    for (const key of Object.keys(COMPLEX_QUEUES) as ComplexQueueKey[]) {
+      complexQueueSids[key] = (await api.createTaskQueue(ws.sid, COMPLEX_QUEUES[key])).sid;
+      state.queues[key] = complexQueueSids[key];
+    }
+    const complexWorkflow = await api.createWorkflow(ws.sid, {
+      friendlyName: 'Complex routing',
+      configuration: JSON.stringify(buildComplexConfiguration(complexQueueSids)),
+      taskReservationTimeout: RESERVATION_TIMEOUT_SECONDS,
+    });
+    state.complexWorkflowSid = complexWorkflow.sid;
+
     // Workers, then explicit channel capacity: default capacity is not documented.
-    for (const w of WORKERS) {
+    const createWorker = async (
+      w: Omit<DemoWorker, 'activity'> & { activity: string; licenses?: string[] },
+    ) => {
       const worker = await api.createWorker(ws.sid, {
         friendlyName: w.name,
         activitySid: activitySid(w.activity),
-        attributes: JSON.stringify({ skills: w.skills, languages: w.languages, level: w.level }),
+        attributes: JSON.stringify({
+          skills: w.skills,
+          languages: w.languages,
+          level: w.level,
+          licenses: w.licenses, // omitted from the JSON when undefined
+        }),
       });
       state.workers[w.name] = worker.sid;
       for (const ch of TASK_CHANNELS) {
         const cfg = w.channels[ch] ?? { capacity: 1, available: true };
         await api.setWorkerChannel(ws.sid, worker.sid, ch, cfg);
       }
-    }
-    log(`created ${WORKERS.length} workers, ${Object.keys(queueSids).length} queues, 1 workflow`);
+    };
+    for (const w of [...WORKERS, ...COMPLEX_WORKERS]) await createWorker(w);
+    log(
+      `created ${Object.keys(state.workers).length} workers, ${Object.keys(state.queues).length} queues, 2 workflows`,
+    );
 
-    const createTask = async (t: DemoTask): Promise<string> => {
+    const createTask = async (
+      t: DemoTask | ComplexTask,
+      workflowSid = workflow.sid,
+    ): Promise<string> => {
       const task = await api.createTask(ws.sid, {
-        workflowSid: workflow.sid,
+        workflowSid,
         attributes: JSON.stringify(t.attributes),
         taskChannel: t.channel satisfies ChannelKey,
       });
@@ -119,8 +157,8 @@ export async function seed(api: TaskRouterApi, opts: SeedOptions = {}): Promise<
     // Fillers: one at a time, each accepted before the next, so each lands on a distinct worker.
     // The Reservations API page was not reachable when this was written, so this step is
     // UNVERIFIED against live behaviour until the first real run.
-    for (const filler of FILLERS) {
-      const taskSid = await createTask(filler);
+    const fill = async (filler: DemoTask | ComplexTask, workflowSid: string) => {
+      const taskSid = await createTask(filler, workflowSid);
       const reservation = await waitForReservation(
         api,
         ws.sid,
@@ -130,12 +168,18 @@ export async function seed(api: TaskRouterApi, opts: SeedOptions = {}): Promise<
       );
       await api.acceptReservation(ws.sid, taskSid, reservation);
       log(`filler ${filler.key} accepted`);
-    }
+    };
+    for (const filler of FILLERS) await fill(filler, workflow.sid);
+    await fill(COMPLEX_FILLER, complexWorkflow.sid);
 
     // Backlog first, so the `backlog` scenario task is queued behind them.
     for (const t of BACKLOG) await createTask(t);
     for (const s of SCENARIOS) {
       await createTask(s);
+      log(`scenario ${s.key}: ${state.tasks[s.key]}`);
+    }
+    for (const s of COMPLEX_SCENARIOS) {
+      await createTask(s, complexWorkflow.sid);
       log(`scenario ${s.key}: ${state.tasks[s.key]}`);
     }
   } catch (err) {

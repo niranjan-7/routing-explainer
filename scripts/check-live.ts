@@ -1,0 +1,146 @@
+/**
+ * Runs the REAL Function code (report, verify, timeline) against the seeded demo workspace and
+ * checks every scenario's diagnosis. Read-only. Only works on the workspace recorded in
+ * scripts/.seed-state.json, after re-checking its name.
+ *
+ *   npm run check:live -w scripts                # all scenarios
+ *   npm run check:live -w scripts -- --probes    # also settle the behaviours the docs leave open
+ *   npm run check:live -w scripts -- --save      # write the reports to plugin harness/dist
+ */
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { fetchRoutingData } from '../serverless/src/fetch';
+import { handleRoutingTimeline, type HandlerDeps } from '../serverless/src/handler';
+import { buildReport } from '../serverless/src/report';
+import { twilioWorkerLister } from '../serverless/src/twilio-lister';
+import type { RoutingReport, TimelineResponse, VerifyReport } from '../serverless/src/types';
+import { verifyTask } from '../serverless/src/verify';
+import { COMPLEX_SCENARIOS, type Expected } from './lib/complex-plan';
+import { DEMO_PREFIX } from './lib/demo-plan';
+import type { SeedState } from './lib/seeder';
+import { createClient } from './lib/twilio-api';
+
+const STATE_FILE = join(__dirname, '.seed-state.json');
+const OUT = join(__dirname, '../plugin-routing-explainer/harness/dist');
+
+/** Same shape as the complex scenarios' expectations, for the five original tasks. */
+const BASE: Record<string, Expected> = {
+  noSkillMatch: { filter: 'Billing', step: 1, queue: 'Billing', near: {} },
+  allOffline: {
+    filter: 'Language',
+    step: 2,
+    queue: 'General',
+    near: { fay: 'activity_unavailable' },
+  },
+  chatCapacityFull: {
+    filter: 'default_filter',
+    step: 1,
+    queue: 'General',
+    near: {
+      ann: 'no_capacity',
+      ben: 'no_capacity',
+      eli: 'activity_unavailable',
+      fay: 'activity_unavailable',
+    },
+  },
+  backlog: { filter: 'VIP', step: 1, queue: 'VIP', near: { dev: 'no_capacity' } },
+};
+
+/** Differences between a report and what the scenario was built to show. */
+function problems(r: RoutingReport, e: Expected): string[] {
+  const out: string[] = [];
+  const want = (what: string, got: unknown, exp: unknown) => {
+    if (got !== exp) out.push(`${what}: got ${String(got)}, expected ${String(exp)}`);
+  };
+  const i = r.currentTargetIndex;
+  want('filter', r.filterTrace.find((f) => f.winner)?.friendlyName, e.filter);
+  want('step', i === null ? null : i + 1, e.step);
+  want('queue (ours)', i === null ? null : r.targetTrace[i]?.queueName, e.queue);
+  want('queue (TaskRouter)', r.task.queueName, e.queue);
+  want('eligible workers', r.verdict.eligibleWorkers, 0);
+  if (i !== null) {
+    for (const w of r.workers) {
+      const codes = w.cells[i]?.reasons.map((x) => x.code) ?? [];
+      want(`${w.friendlyName} reason`, codes[0], e.near[w.friendlyName] ?? 'expression_failed');
+    }
+  }
+  return out.concat(r.warnings.map((w) => `warning: ${w}`));
+}
+
+async function main(): Promise<void> {
+  const args = new Set(process.argv.slice(2));
+  if (!existsSync(STATE_FILE)) throw new Error('No scripts/.seed-state.json. Run the seed first.');
+  const state = JSON.parse(readFileSync(STATE_FILE, 'utf8')) as SeedState;
+  const client = createClient(process.env);
+  const live = await client.taskrouter.v1.workspaces(state.workspaceSid).fetch();
+  if (live.friendlyName !== state.friendlyName || !live.friendlyName.startsWith(DEMO_PREFIX)) {
+    throw new Error(`Refusing: "${live.friendlyName}" is not the workspace the seed created.`);
+  }
+
+  const lister = twilioWorkerLister(client, state.workspaceSid);
+  const deps: HandlerDeps = {
+    // Local read-only check with the account's own credentials: there is no Flex user here.
+    validateToken: async () => ({ valid: true, roles: ['admin'] }),
+    client,
+    workspaceSid: state.workspaceSid,
+  };
+  const scenarios: [string, Expected | null][] = [
+    ...Object.entries(BASE),
+    ['wrongChannel', null], // reasons differ per worker; checked below
+    ...COMPLEX_SCENARIOS.map((s): [string, Expected] => [s.key, s.expected]),
+  ];
+
+  const saved: Record<
+    string,
+    { report: RoutingReport; verify: VerifyReport; timeline: TimelineResponse }
+  > = {};
+  let failures = 0;
+  for (const [n, [key, expected]] of scenarios.entries()) {
+    const taskSid = state.tasks[key];
+    if (!taskSid) throw new Error(`Seed state has no task for ${key}`);
+    const data = await fetchRoutingData(client, state.workspaceSid, taskSid);
+    const report = buildReport(data);
+    const verify = await verifyTask(data, lister, { probes: args.has('--probes') && n === 0 });
+    const tl = await handleRoutingTimeline({ Token: 'local', taskSid }, deps);
+    const timeline = tl.body as TimelineResponse;
+
+    const bad = expected ? problems(report, expected) : [];
+    if (key === 'wrongChannel') {
+      const code = (name: string) =>
+        report.workers.find((w) => w.friendlyName === name)?.cells[0]?.reasons[0]?.code;
+      if (code('ann') !== 'channel_unavailable') bad.push(`ann reason: got ${code('ann')}`);
+      if (code('ben') !== 'no_capacity') bad.push(`ben reason: got ${code('ben')}`);
+    }
+    if (!verify.agrees) bad.push(`verify: ${verify.summary}`);
+    if (tl.status !== 200) bad.push(`timeline: HTTP ${tl.status} ${JSON.stringify(tl.body)}`);
+    failures += bad.length ? 1 : 0;
+
+    console.log(`\n${bad.length ? 'FAIL' : 'ok  '} ${key} (${report.task.ageSeconds}s old)`);
+    console.log(`     ${report.verdict.summary}`);
+    console.log(`     verify: ${verify.summary}`);
+    for (const e of timeline.events ?? []) {
+      console.log(`     ${e.at.slice(11, 19)} ${e.eventType}: ${e.label}`);
+    }
+    for (const b of bad) console.log(`     !! ${b}`);
+    for (const p of verify.probes ?? []) {
+      console.log(`     probe ${p.outcome}: ${p.label} | ${p.expression} ${p.detail ?? ''}`);
+      if (p.onlyOurs.length || p.onlyTwilio.length) {
+        const names = (l: { friendlyName: string }[]) => l.map((w) => w.friendlyName).join(',');
+        console.log(`       ours only: ${names(p.onlyOurs)} / twilio only: ${names(p.onlyTwilio)}`);
+      }
+    }
+    saved[key] = { report, verify, timeline };
+  }
+  if (args.has('--save')) {
+    mkdirSync(OUT, { recursive: true });
+    writeFileSync(join(OUT, 'live.json'), JSON.stringify(saved, null, 2));
+    console.log('\nSaved harness/dist/live.json (git-ignored).');
+  }
+  console.log(`\n${scenarios.length - failures}/${scenarios.length} scenarios as expected.`);
+  if (failures) process.exitCode = 1;
+}
+
+main().catch((e: unknown) => {
+  console.error((e as Error).message);
+  process.exit(1);
+});

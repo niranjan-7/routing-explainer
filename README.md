@@ -47,5 +47,4 @@ Functions and `plugin-routing-explainer/README.md` to build and release the plug
 - Events (`/routing-timeline`): the docs do not state result order, or the key names inside
   `event_data` for queue and reservation events. We sort ourselves and look names up defensively.
   Events are kept 30 days.
-- `flex-plugin build` fails in this npm-workspaces layout (webpack 4 vs 5 hoisting; see plugin README).
 - Deployment to a dev Flex account (the M6 "done" criterion) has not happened.

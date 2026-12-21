@@ -4,7 +4,9 @@
   "private": true,
   "description": "Flex supervisor plugin: why isn't this task routing?",
   "scripts": {
+    "prestart": "node tools/link-deps.js",
     "start": "flex-plugin start",
+    "prebuild": "node tools/link-deps.js",
     "build": "flex-plugin build",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test": "jest",

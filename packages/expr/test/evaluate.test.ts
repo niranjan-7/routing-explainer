@@ -27,7 +27,7 @@ describe('evaluate: filter context (bare = task)', () => {
     ["tags HAS 'urgent'", true],
     ["tags HAS 'other'", false],
     ["title CONTAINS 'Refund'", true],
-    ["title CONTAINS 'refund'", false],
+    ["title CONTAINS 'refund'", true], // CONTAINS ignores case (live)
     ["language IN ['en', 'es']", true],
     ["language NOT IN ['en', 'es']", false],
     ["language NOT IN ['fr']", true],
@@ -79,6 +79,7 @@ describe('evaluate: strict context (target expressions and skip_if)', () => {
     ['workers.WA123 < 8', true],
     ['workers.WA123 < 2 OR workers.available < 3', true],
     ['workers.WA999 < 2', false], // unknown activity -> missing
+    ['workers.WA999 != 2', true],
     ['workers.available.x == 1', false],
     ['1==1', true],
   ])('%s -> %s', (expr, expected) => {
@@ -100,13 +101,26 @@ describe('evaluate: semantics', () => {
     ["skills != 'sales'", false],
     ['skills > 1', false],
     ["skills CONTAINS 'sales'", false],
-    // array operators on scalars are false (documented)
+    ['skills == skills', false],
+    ['skills != nope', true],
+    ['skills == nope', false],
+    // a scalar where a list is expected acts as a one-element list (live; the docs say false)
     ["department HAS 'Sales'", false],
+    ["department HAS 'Sales Team'", true],
+    ['level HAS 3', true],
+    ["friendly_name IN 'Ann'", true],
+    ["friendly_name NOT IN 'Ann'", false],
     ["'a' IN department", false],
-    ["'a' NOT IN department", false],
-    // missing attributes: every comparison is false and nothing throws
+    ["'a' NOT IN department", true],
+    // a missing attribute equals only another missing one; everything else is false (live)
     ["nope == 'x'", false],
-    ["nope != 'x'", false],
+    ["nope != 'x'", true],
+    ["nope != ''", true],
+    ['nope != 5', true],
+    ['nope == gone', true],
+    ['nope != gone', false],
+    ['nope <= gone', false],
+    ["'a' NOT IN nope", false],
     ['nope > 1', false],
     ['nope < 1', false],
     ["nope HAS 'x'", false],
@@ -117,14 +131,29 @@ describe('evaluate: semantics', () => {
     ["department.x == 'x'", false],
     ["skills[0].x == 'x'", false],
     ["department[0] == 'S'", false],
-    // type mismatches (unverified)
-    ["level == '3'", false],
-    ["level != '3'", true],
-    ['level > "2"', false],
+    // numeric strings convert; any other type mix is false, even for != (live)
+    ["level == '3'", true],
+    ["level != '3'", false],
+    ["level != '4'", true],
+    ['level > "2"', true],
+    ['"4" == 4', true],
+    ['"10" > "9"', false], // two strings: text order
+    ["level != 'abc'", false],
+    ['department != 3', false],
+    ['true != 1', false],
+    ['false < true', false],
+    ["level IN ['3']", false], // IN does not convert
+    // CONTAINS ignores case and reads numbers as text (live)
+    ["department CONTAINS 'SALES'", true],
+    ["level CONTAINS '3'", true],
+    ['true CONTAINS "true"', false],
+    // `>-` is HAS (live)
+    ["skills >- 'sales'", true],
+    ["department >- 'Sales'", false],
     ['department > 1', false],
     ['vip > 0', false],
     ['vip == 1', false],
-    // strings order lexicographically; equality is case-sensitive (unverified)
+    // strings order lexicographically; equality is case-sensitive (live)
     ["friendly_name < 'Bob'", true],
     ["friendly_name == 'ann'", false],
     // HAS compares by strict equality, so no type coercion

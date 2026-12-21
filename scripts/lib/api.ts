@@ -39,6 +39,8 @@ export interface TaskRouterApi {
   listPendingReservations(ws: string, taskSid: string): Promise<{ sid: string }[]>;
   acceptReservation(ws: string, taskSid: string, reservationSid: string): Promise<void>;
 
+  /** Friendly name (for a task, its `demo_seed` attribute), or null if it no longer exists. */
+  childName(ws: string, kind: ChildKind, sid: string): Promise<string | null>;
   listChildren(ws: string, kind: ChildKind): Promise<{ sid: string }[]>;
   deleteChild(ws: string, kind: ChildKind, sid: string): Promise<void>;
 }

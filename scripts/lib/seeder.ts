@@ -1,4 +1,4 @@
-import type { TaskRouterApi } from './api';
+import type { ChildKind, TaskRouterApi } from './api';
 import {
   buildComplexConfiguration,
   COMPLEX_FILLER,
@@ -29,6 +29,12 @@ export interface SeedState {
   workspaceSid: string;
   friendlyName: string;
   createdAt: string;
+  /**
+   * True when seeded INTO an existing workspace (a Flex account allows only one: error 20001,
+   * "Cannot create more than one Workspace for a Flex Account"). Teardown then deletes only the
+   * recorded children and never the workspace.
+   */
+  shared?: boolean;
   workflowSid: string;
   /** The second workflow, from complex-plan.ts. */
   complexWorkflowSid?: string;
@@ -37,7 +43,12 @@ export interface SeedState {
   tasks: Record<string, string>;
 }
 
+/** Prefix of every queue, workflow and worker name, and of tasks' `demo_seed`, in shared mode. */
+export const SHARED_PREFIX = 'rxdemo_';
+
 export interface SeedOptions {
+  /** Add to this existing workspace instead of creating one. The caller must have the owner's OK. */
+  intoWorkspaceSid?: string;
   log?: (msg: string) => void;
   sleep?: (ms: number) => Promise<void>;
   now?: () => Date;
@@ -58,20 +69,36 @@ export async function seed(api: TaskRouterApi, opts: SeedOptions = {}): Promise<
   const now = opts.now ?? (() => new Date());
   const reservationTimeoutMs = opts.reservationTimeoutMs ?? 30_000;
 
-  // The workspace is created here, so every call below uses a SID this script created.
   const friendlyName = demoWorkspaceName(now());
-  const ws = await api.createWorkspace({ friendlyName, multiTaskEnabled: true });
-  log(`workspace ${ws.sid} (${friendlyName})`);
+  const shared = opts.intoWorkspaceSid !== undefined;
+  const prefix = shared ? SHARED_PREFIX : '';
+  let ws: { sid: string };
+  if (opts.intoWorkspaceSid !== undefined) {
+    const found = await api.fetchWorkspace(opts.intoWorkspaceSid);
+    if (!found) throw new Error(`Workspace ${opts.intoWorkspaceSid} was not found.`);
+    ws = found;
+    log(`adding ${prefix}* items to existing workspace ${ws.sid} (${found.friendlyName})`);
+  } else {
+    // The workspace is created here, so every call below uses a SID this script created.
+    ws = await api.createWorkspace({ friendlyName, multiTaskEnabled: true });
+    log(`workspace ${ws.sid} (${friendlyName})`);
+  }
 
   const state: SeedState = {
     workspaceSid: ws.sid,
     friendlyName,
     createdAt: now().toISOString(),
+    ...(shared ? { shared } : {}),
     workflowSid: '',
     queues: {},
     workers: {},
     tasks: {},
   };
+
+  const named = <T extends { friendlyName: string }>(x: T): T => ({
+    ...x,
+    friendlyName: prefix + x.friendlyName,
+  });
 
   try {
     // Activities: docs say new workspaces get Offline, Unavailable and Available.
@@ -87,6 +114,7 @@ export async function seed(api: TaskRouterApi, opts: SeedOptions = {}): Promise<
     const existing = new Set((await api.listTaskChannels(ws.sid)).map((c) => c.uniqueName));
     for (const ch of TASK_CHANNELS) {
       if (!existing.has(ch)) {
+        if (shared) throw new Error(`The existing workspace has no "${ch}" task channel.`);
         await api.createTaskChannel(ws.sid, { friendlyName: ch, uniqueName: ch });
       }
     }
@@ -94,23 +122,23 @@ export async function seed(api: TaskRouterApi, opts: SeedOptions = {}): Promise<
     const queueSids = {} as Record<QueueKey, string>;
     for (const key of Object.keys(QUEUES) as QueueKey[]) {
       const q = QUEUES[key];
-      queueSids[key] = (await api.createTaskQueue(ws.sid, q)).sid;
+      queueSids[key] = (await api.createTaskQueue(ws.sid, named(q))).sid;
       state.queues[key] = queueSids[key];
     }
 
     const workflow = await api.createWorkflow(ws.sid, {
-      friendlyName: 'Demo routing',
+      friendlyName: `${prefix}Demo routing`,
       configuration: JSON.stringify(buildWorkflowConfiguration(queueSids)),
     });
     state.workflowSid = workflow.sid;
 
     const complexQueueSids = {} as Record<ComplexQueueKey, string>;
     for (const key of Object.keys(COMPLEX_QUEUES) as ComplexQueueKey[]) {
-      complexQueueSids[key] = (await api.createTaskQueue(ws.sid, COMPLEX_QUEUES[key])).sid;
+      complexQueueSids[key] = (await api.createTaskQueue(ws.sid, named(COMPLEX_QUEUES[key]))).sid;
       state.queues[key] = complexQueueSids[key];
     }
     const complexWorkflow = await api.createWorkflow(ws.sid, {
-      friendlyName: 'Complex routing',
+      friendlyName: `${prefix}Complex routing`,
       configuration: JSON.stringify(buildComplexConfiguration(complexQueueSids)),
       taskReservationTimeout: RESERVATION_TIMEOUT_SECONDS,
     });
@@ -121,7 +149,7 @@ export async function seed(api: TaskRouterApi, opts: SeedOptions = {}): Promise<
       w: Omit<DemoWorker, 'activity'> & { activity: string; licenses?: string[] },
     ) => {
       const worker = await api.createWorker(ws.sid, {
-        friendlyName: w.name,
+        friendlyName: prefix + w.name,
         activitySid: activitySid(w.activity),
         attributes: JSON.stringify({
           skills: w.skills,
@@ -141,13 +169,24 @@ export async function seed(api: TaskRouterApi, opts: SeedOptions = {}): Promise<
       `created ${Object.keys(state.workers).length} workers, ${Object.keys(state.queues).length} queues, 2 workflows`,
     );
 
+    const taskAttributes = (a: Record<string, unknown>) =>
+      shared
+        ? {
+            ...a,
+            demo_seed: `${prefix}${friendlyName}`,
+            // Worker names are prefixed, so the sticky agent's name must be too.
+            ...(a.preferred_agent
+              ? { preferred_agent: `${prefix}${String(a.preferred_agent)}` }
+              : {}),
+          }
+        : a;
     const createTask = async (
       t: DemoTask | ComplexTask,
       workflowSid = workflow.sid,
     ): Promise<string> => {
       const task = await api.createTask(ws.sid, {
         workflowSid,
-        attributes: JSON.stringify(t.attributes),
+        attributes: JSON.stringify(taskAttributes(t.attributes)),
         taskChannel: t.channel satisfies ChannelKey,
       });
       state.tasks[t.key] = task.sid;
@@ -223,6 +262,7 @@ export async function teardown(
   }
   const live = await api.fetchWorkspace(state.workspaceSid);
   if (live === null) return 'already-gone';
+  if (state.shared) return teardownShared(api, state, log);
   if (live.friendlyName !== state.friendlyName || !live.friendlyName.startsWith(DEMO_PREFIX)) {
     throw new TeardownRefused(
       `Workspace ${state.workspaceSid} is named "${live.friendlyName}", expected "${state.friendlyName}". Refusing to delete.`,
@@ -236,5 +276,35 @@ export async function teardown(
     log(`deleted ${kind}`);
   }
   await api.deleteWorkspace(state.workspaceSid);
+  return 'deleted';
+}
+
+/** Shared workspace: check every recorded item is ours BEFORE deleting any, then delete only those. */
+async function teardownShared(
+  api: TaskRouterApi,
+  state: SeedState,
+  log: (msg: string) => void,
+): Promise<'deleted'> {
+  const items: [ChildKind, string][] = [
+    ...Object.values(state.tasks).map((s): [ChildKind, string] => ['tasks', s]),
+    ...[state.workflowSid, state.complexWorkflowSid ?? '']
+      .filter(Boolean)
+      .map((s): [ChildKind, string] => ['workflows', s]),
+    ...Object.values(state.queues).map((s): [ChildKind, string] => ['taskQueues', s]),
+    ...Object.values(state.workers).map((s): [ChildKind, string] => ['workers', s]),
+  ];
+  const present: [ChildKind, string][] = [];
+  for (const [kind, sid] of items) {
+    const name = await api.childName(state.workspaceSid, kind, sid);
+    if (name === null) continue; // already gone
+    if (!name.startsWith(SHARED_PREFIX)) {
+      throw new TeardownRefused(
+        `${sid} is named "${name}", not ${SHARED_PREFIX}*. Nothing deleted.`,
+      );
+    }
+    present.push([kind, sid]);
+  }
+  for (const [kind, sid] of present) await api.deleteChild(state.workspaceSid, kind, sid);
+  log(`deleted ${present.length} recorded items; the workspace itself was left alone`);
   return 'deleted';
 }

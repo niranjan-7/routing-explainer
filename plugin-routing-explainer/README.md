@@ -34,11 +34,22 @@ from the seeded demo plan (tasks: `noSkillMatch`, `allOffline`, `chatCapacityFul
 `npm test -w plugin-routing-explainer`: format and matrix helpers, the API client, and view tests
 that render all five scenarios from real `buildReport` output.
 
-## Not verified yet
+## Run it in Flex locally
 
-- The plugin has **not been run inside a real Flex instance**: the extension points
-  (`SideNav.Content`, `TaskCanvasHeader`, `Supervisor.TaskCanvasHeader`, `ViewCollection`) and the
-  `SideLink` icon rendering are written from the Flex UI 2.x docs only.
+```
+npm run start -w serverless                    # Functions on the port in FLEX_APP_SERVERLESS_URL
+npm start -w plugin-routing-explainer          # Flex on http://localhost:3100 (or PORT)
+```
+
+For the Functions, `serverless/.env` must name the workspace to explain. An account without SSO signs in with "Log in with Twilio".
+`tools/start.js` works around `flex-plugin start` problems on Windows and leaves `~/.twilio-cli` alone.
+
+## Known limits
+
+- Flex documents support for Paste core up to v18
+  (https://www.twilio.com/docs/flex/developer/ui/use-paste-with-a-plugin); we use v21. It rendered
+  correctly in Flex UI 2.19, but Twilio does not promise it.
+- The button on an agent's own task canvas has not been tried in Flex; the Teams view one has.
 
 ## Build
 

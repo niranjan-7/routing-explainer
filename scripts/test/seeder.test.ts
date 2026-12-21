@@ -18,6 +18,9 @@ function fakeApi(opts: { workspaceName?: string; failOnTaskNumber?: number } = {
   const sid = (p: string) => `${p}${++n}`;
   const track = (ws: string) => wsArgs.add(ws);
   let taskCount = 0;
+  const childNames: Record<string, string | null> = {};
+  const channels = ['default'];
+  const attributes: string[] = [];
   const workspaceName = { value: opts.workspaceName };
 
   const api: TaskRouterApi = {
@@ -44,7 +47,7 @@ function fakeApi(opts: { workspaceName?: string; failOnTaskNumber?: number } = {
     },
     async listTaskChannels(ws) {
       track(ws);
-      return [{ sid: 'TC1', uniqueName: 'default' }];
+      return channels.map((c) => ({ sid: `TC_${c}`, uniqueName: c }));
     },
     async createTaskChannel(ws, p) {
       track(ws);
@@ -79,6 +82,7 @@ function fakeApi(opts: { workspaceName?: string; failOnTaskNumber?: number } = {
       const t = `WT${taskCount}`;
       children.tasks.push(t);
       calls.push(`task:${p.taskChannel}`);
+      attributes.push(p.attributes);
       return { sid: t };
     },
     async listPendingReservations(ws, taskSid) {
@@ -89,6 +93,10 @@ function fakeApi(opts: { workspaceName?: string; failOnTaskNumber?: number } = {
       track(ws);
       accepted.push(`${taskSid}:${r}`);
     },
+    async childName(ws, _kind, s) {
+      track(ws);
+      return childNames[s] === undefined ? 'rxdemo_x' : childNames[s];
+    },
     async listChildren(ws, kind) {
       track(ws);
       return children[kind].map((s) => ({ sid: s }));
@@ -98,7 +106,7 @@ function fakeApi(opts: { workspaceName?: string; failOnTaskNumber?: number } = {
       calls.push(`delete:${kind}:${s}`);
     },
   };
-  return { api, wsArgs, calls, accepted, workspaceName };
+  return { api, wsArgs, calls, accepted, workspaceName, childNames, channels, attributes };
 }
 
 const fixedNow = () => new Date('2026-12-04T10:30:00Z');
@@ -223,6 +231,52 @@ describe('teardown', () => {
     const f = fakeApi();
     f.api.fetchWorkspace = async () => null;
     expect(await teardown(f.api, stateFor(name))).toBe('already-gone');
+    expect(f.calls).toEqual([]);
+  });
+});
+
+describe('shared mode (a Flex account has exactly one workspace)', () => {
+  const setup = async () => {
+    const f = fakeApi({ workspaceName: 'Flex Task Assignment' });
+    f.channels.push(...TASK_CHANNELS);
+    const state = await seed(f.api, { now: fixedNow, sleep: noSleep, intoWorkspaceSid: 'WSflex' });
+    return { f, state };
+  };
+
+  it('creates no workspace or channel, and marks everything it adds', async () => {
+    const { f, state } = await setup();
+    expect(state).toMatchObject({ workspaceSid: 'WSflex', shared: true });
+    expect(f.calls.some((c) => /^(createWorkspace|channel:)/.test(c))).toBe(false);
+    const queues = f.calls.filter((c) => c.startsWith('queue:'));
+    expect(queues.every((c) => c.startsWith('queue:rxdemo_'))).toBe(true);
+    expect(Object.values(state.workers).every((s) => s.startsWith('WK_rxdemo_'))).toBe(true);
+    expect(f.attributes.every((a) => a.includes('"demo_seed":"rxdemo_'))).toBe(true);
+    expect(f.attributes.some((a) => a.includes('"preferred_agent":"rxdemo_gus"'))).toBe(true);
+  });
+
+  it('refuses to add a missing task channel to a workspace it does not own', async () => {
+    const f = fakeApi();
+    await expect(seed(f.api, { intoWorkspaceSid: 'WSflex', sleep: noSleep })).rejects.toThrow(
+      /no "chat" task channel/,
+    );
+    expect(f.calls).toEqual([]);
+  });
+
+  it('teardown deletes only the recorded items, never the workspace', async () => {
+    const { f, state } = await setup();
+    f.calls.length = 0;
+    f.childNames[state.tasks.escalation!] = null; // already gone
+    expect(await teardown(f.api, state)).toBe('deleted');
+    const recorded = [state.tasks, state.queues, state.workers].flatMap((x) => Object.values(x));
+    expect(f.calls).not.toContain('deleteWorkspace');
+    expect(f.calls).toHaveLength(recorded.length - 1 + 2); // minus the gone task, plus 2 workflows
+  });
+
+  it('teardown deletes nothing if any recorded item is not a demo item', async () => {
+    const { f, state } = await setup();
+    f.calls.length = 0;
+    f.childNames[state.workers.jon!] = 'Real Agent';
+    await expect(teardown(f.api, state)).rejects.toBeInstanceOf(TeardownRefused);
     expect(f.calls).toEqual([]);
   });
 });

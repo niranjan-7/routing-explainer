@@ -18,24 +18,14 @@ function deps(events: ReturnType<typeof ev>[], over: Partial<HandlerDeps> = {}) 
   const client = {
     taskrouter: {
       v1: {
-        workspaces: () =>
-          Object.assign(
-            (sid: string) => ({
-              fetch: async () => {
-                if (sid === 'WK_gone') throw new Error('404');
-                return { friendlyName: `name_${sid}` };
-              },
-            }),
-            {
-              events: {
-                list: async (o: Record<string, unknown>) => {
-                  seen.push(o);
-                  return events;
-                },
-              },
-              taskQueues: { list: async () => [{ sid: 'TQ1', friendlyName: 'General' }] },
+        workspaces: () => ({
+          events: {
+            list: async (o: Record<string, unknown>) => {
+              seen.push(o);
+              return events;
             },
-          ),
+          },
+        }),
       },
     },
   } as unknown as Twilio;
@@ -51,14 +41,11 @@ function deps(events: ReturnType<typeof ev>[], over: Partial<HandlerDeps> = {}) 
 
 describe('buildTimeline', () => {
   it('sorts by time (the docs do not state an order) and words each event', () => {
-    const out = buildTimeline(
-      [
-        ev('reservation.rejected', '2026-12-04T10:03:00Z', { worker_sid: 'WK1' }),
-        ev('task-queue.entered', '2026-12-04T10:01:00Z', { task_queue_sid: 'TQ1' }),
-        ev('task.created', '2026-12-04T10:00:00Z'),
-      ],
-      { queues: { TQ1: 'General' }, workers: { WK1: 'ann' } },
-    );
+    const out = buildTimeline([
+      ev('reservation.rejected', '2026-12-04T10:03:00Z', { worker_name: 'ann' }),
+      ev('task-queue.entered', '2026-12-04T10:01:00Z', { task_queue_name: 'General' }),
+      ev('task.created', '2026-12-04T10:00:00Z'),
+    ]);
     expect(out.map((e) => e.label)).toEqual([
       'Task created',
       'Entered queue General',
@@ -67,35 +54,57 @@ describe('buildTimeline', () => {
     expect(out[2]).toMatchObject({ tone: 'bad', workerName: 'ann' });
   });
 
+  it('puts events of one routing move in logical order (timestamps from a live escalation)', () => {
+    const at = (eventType: string, eventDateMs: number, q: string) => ({
+      ...ev(eventType, new Date(eventDateMs).toISOString(), { task_queue_name: q }),
+      eventDateMs,
+    });
+    const out = buildTimeline([
+      at('workflow.target-matched', 1797895338066, 'Senior'),
+      at('task.created', 1797895338067, 'Senior'),
+      at('task-queue.entered', 1797895338068, 'Senior'),
+      at('workflow.entered', 1797895338068, 'Senior'),
+      at('task-queue.entered', 1797895338250, 'All'),
+      at('workflow.target-matched', 1797895338249, 'All'),
+      at('task-queue.moved', 1797895338249, 'Senior'),
+    ]);
+    expect(out.map((e) => e.eventType)).toEqual([
+      'task.created',
+      'workflow.entered',
+      'workflow.target-matched',
+      'task-queue.entered',
+      'task-queue.moved',
+      'workflow.target-matched',
+      'task-queue.entered',
+    ]);
+  });
+
   it('copes with unknown event types and missing event_data keys', () => {
-    const out = buildTimeline(
-      [
-        ev('something.new', '2026-12-04T10:00:00Z'),
-        ev('task-queue.entered', '2026-12-04T10:01:00Z', null),
-      ],
-      { queues: {}, workers: {} },
-    );
+    const out = buildTimeline([
+      ev('something.new', '2026-12-04T10:00:00Z'),
+      ev('task-queue.entered', '2026-12-04T10:01:00Z', null),
+    ]);
     expect(out[0]!.label).toBe('desc something.new');
     expect(out[1]!.label).toBe('Entered queue');
   });
 
   it('drops events with an unreadable date', () => {
-    expect(buildTimeline([ev('task.created', 'nope')], { queues: {}, workers: {} })).toEqual([]);
+    expect(buildTimeline([ev('task.created', 'nope')])).toEqual([]);
   });
 });
 
 describe('handleRoutingTimeline', () => {
   it('asks for this task only, within retention, and names queues and workers', async () => {
     const { d, seen } = deps([
-      ev('reservation.timeout', '2026-12-04T10:05:00Z', { worker_sid: 'WK_gone' }),
-      ev('task-queue.entered', '2026-12-04T10:00:00Z', { task_queue_sid: 'TQ1' }),
+      ev('reservation.timeout', '2026-12-04T10:05:00Z', { worker_name: 'ivy' }),
+      ev('task-queue.entered', '2026-12-04T10:00:00Z', { task_queue_name: 'General' }),
     ]);
     const r = await handleRoutingTimeline({ Token: 't', taskSid: SID }, d);
     expect(r.status).toBe(200);
     const body = r.body as TimelineResponse;
     expect(body.events.map((e) => e.label)).toEqual([
       'Entered queue General',
-      'Reservation timed out',
+      'Reservation timed out for ivy',
     ]);
     expect(body.note).toBeNull();
     expect(seen[0]).toMatchObject({ taskSid: SID });

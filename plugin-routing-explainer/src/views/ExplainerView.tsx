@@ -72,92 +72,94 @@ export const ExplainerView: React.FC<{ api: Api }> = ({ api }) => {
     state.kind === 'done' ? state.report.task.sid : state.kind === 'idle' ? null : state.sid;
 
   return (
-    <Box padding="space70" maxWidth="size90" style={{ overflowY: 'auto', height: '100%' }}>
-      <Heading as="h2" variant="heading30">
-        Routing Explainer
-      </Heading>
-      <Text as="p">Why isn't this task routing? Pick a waiting task, or paste a task SID.</Text>
+    <Box width="100%" height="100%" overflowY="auto">
+      <Box padding="space70" style={{ maxWidth: 1400 }}>
+        <Heading as="h2" variant="heading30">
+          Routing Explainer
+        </Heading>
+        <Text as="p">Why isn't this task routing? Pick a waiting task, or paste a task SID.</Text>
 
-      <Box
-        as="form"
-        display="flex"
-        alignItems="flex-end"
-        columnGap="space40"
-        marginBottom="space50"
-        onSubmit={(e: React.FormEvent) => {
-          e.preventDefault();
-          void explain(input);
-        }}
-      >
-        <Box flexGrow={1}>
-          <Label htmlFor="task-sid">Task SID</Label>
-          <Input
-            id="task-sid"
-            type="text"
-            value={input}
-            placeholder="WT…"
-            onChange={(e) => setInput(e.target.value)}
-            hasError={inputError !== null}
-            autoComplete="off"
-            spellCheck={false}
-          />
-        </Box>
-        <Button
-          variant="primary"
-          type="submit"
-          disabled={input.trim() === '' || state.kind === 'loading'}
+        <Box
+          as="form"
+          display="flex"
+          alignItems="flex-end"
+          columnGap="space40"
+          marginBottom="space50"
+          onSubmit={(e: React.FormEvent) => {
+            e.preventDefault();
+            void explain(input);
+          }}
         >
-          Explain
-        </Button>
-      </Box>
-      {inputError && (
-        <Box marginBottom="space40">
-          <Alert variant="error">
-            <Text as="p">{inputError}</Text>
-          </Alert>
-        </Box>
-      )}
-
-      <PendingTasks api={api} selectedSid={currentSid} onExplain={(sid) => void explain(sid)} />
-      <Separator orientation="horizontal" verticalSpacing="space70" />
-
-      {state.kind === 'idle' && (
-        <Text as="p" data-testid="empty-state">
-          Nothing selected yet. Choose a waiting task above to see why it is stuck.
-        </Text>
-      )}
-      {state.kind === 'loading' && (
-        <Box display="flex" columnGap="space30" alignItems="center" data-testid="loading">
-          <Spinner decorative={false} title="Working out the routing" />
-          <Text as="span">Reading task {state.sid} and the workers…</Text>
-        </Box>
-      )}
-      {state.kind === 'error' && (
-        <Alert variant="error">
-          <Text as="p" fontWeight="fontWeightSemibold">
-            Could not explain {state.sid}
-          </Text>
-          <Text as="p">{state.message}</Text>
-          <Button variant="secondary" size="small" onClick={() => void explain(state.sid)}>
-            Try again
+          <Box flexGrow={1}>
+            <Label htmlFor="task-sid">Task SID</Label>
+            <Input
+              id="task-sid"
+              type="text"
+              value={input}
+              placeholder="WT…"
+              onChange={(e) => setInput(e.target.value)}
+              hasError={inputError !== null}
+              autoComplete="off"
+              spellCheck={false}
+            />
+          </Box>
+          <Button
+            variant="primary"
+            type="submit"
+            disabled={input.trim() === '' || state.kind === 'loading'}
+          >
+            Explain
           </Button>
-        </Alert>
-      )}
-      {state.kind === 'done' && (
-        <Box display="flex" flexDirection="column" rowGap="space70" data-testid="report">
-          <VerdictBanner report={state.report} />
-          <TaskSummary report={state.report} />
-          <FilterTrace entries={state.report.filterTrace} />
-          <TargetTrace targets={state.report.targetTrace} queues={state.report.queues} />
-          <WorkerMatrix
-            workers={state.report.workers}
-            targets={state.report.targetTrace}
-            focusTarget={state.report.currentTargetIndex}
-          />
-          <Timeline api={api} taskSid={state.report.task.sid} />
-          <VerifyPanel api={api} taskSid={state.report.task.sid} />
         </Box>
-      )}
+        {inputError && (
+          <Box marginBottom="space40">
+            <Alert variant="error">
+              <Text as="p">{inputError}</Text>
+            </Alert>
+          </Box>
+        )}
+
+        <PendingTasks api={api} selectedSid={currentSid} onExplain={(sid) => void explain(sid)} />
+        <Separator orientation="horizontal" verticalSpacing="space70" />
+
+        {state.kind === 'idle' && (
+          <Text as="p" data-testid="empty-state">
+            Nothing selected yet. Choose a waiting task above to see why it is stuck.
+          </Text>
+        )}
+        {state.kind === 'loading' && (
+          <Box display="flex" columnGap="space30" alignItems="center" data-testid="loading">
+            <Spinner decorative={false} title="Working out the routing" />
+            <Text as="span">Reading task {state.sid} and the workers…</Text>
+          </Box>
+        )}
+        {state.kind === 'error' && (
+          <Alert variant="error">
+            <Text as="p" fontWeight="fontWeightSemibold">
+              Could not explain {state.sid}
+            </Text>
+            <Text as="p">{state.message}</Text>
+            <Button variant="secondary" size="small" onClick={() => void explain(state.sid)}>
+              Try again
+            </Button>
+          </Alert>
+        )}
+        {state.kind === 'done' && (
+          <Box display="flex" flexDirection="column" rowGap="space70" data-testid="report">
+            <VerdictBanner report={state.report} />
+            <TaskSummary report={state.report} />
+            <FilterTrace entries={state.report.filterTrace} />
+            <TargetTrace targets={state.report.targetTrace} queues={state.report.queues} />
+            <WorkerMatrix
+              workers={state.report.workers}
+              targets={state.report.targetTrace}
+              focusTarget={state.report.currentTargetIndex}
+            />
+            <Timeline api={api} taskSid={state.report.task.sid} />
+            <VerifyPanel api={api} taskSid={state.report.task.sid} />
+          </Box>
+        )}
+      </Box>
     </Box>
   );
 };

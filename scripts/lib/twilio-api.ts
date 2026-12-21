@@ -34,7 +34,12 @@ export function createTwilioApi(env: NodeJS.ProcessEnv): TaskRouterApi {
       case 'workers':
         return {
           list: () => w(ws).workers.list(),
-          remove: (s: string) => w(ws).workers(s).remove(),
+          remove: async (s: string) => {
+            // Live (2026-12-21): TaskRouter refuses to delete a worker in an available activity.
+            const offline = (await w(ws).activities.list({ friendlyName: 'Offline' }))[0];
+            if (offline) await w(ws).workers(s).update({ activitySid: offline.sid });
+            return w(ws).workers(s).remove();
+          },
         };
     }
   };
@@ -102,6 +107,19 @@ export function createTwilioApi(env: NodeJS.ProcessEnv): TaskRouterApi {
         .update({ reservationStatus: 'accepted' });
     },
 
+    async childName(ws, kind, sid) {
+      try {
+        if (kind === 'tasks') {
+          const t = await w(ws).tasks(sid).fetch();
+          const a = JSON.parse(t.attributes || '{}') as { demo_seed?: string };
+          return a.demo_seed ?? '';
+        }
+        return (await w(ws)[kind](sid).fetch()).friendlyName;
+      } catch (e) {
+        if ((e as { status?: number }).status === 404) return null;
+        throw e;
+      }
+    },
     async listChildren(ws, kind) {
       const r = await children(ws, kind).list();
       return r.map((x) => ({ sid: x.sid }));

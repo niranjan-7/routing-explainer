@@ -506,7 +506,9 @@ function buildVerdict(
     else if (c.reasons.some((r) => r.code === 'channel_unavailable')) chanUnavailable++;
   }
   for (const [name, n] of byActivity)
-    parts.push(`${n} match the expression but ${n === 1 ? 'is' : 'are'} ${name}`);
+    parts.push(
+      `${n} ${n === 1 ? 'matches' : 'match'} the expression but ${n === 1 ? 'is' : 'are'} ${name}`,
+    );
   if (capacity) parts.push(`${capacity} ${capacity === 1 ? 'is' : 'are'} at ${channel} capacity`);
   if (chanUnavailable)
     parts.push(
@@ -522,6 +524,8 @@ function buildVerdict(
       summary += ` ${parts.join('; ')}.`;
     }
   }
+  if (status === 'reserved')
+    summary += ' It is being offered to a worker, who has not answered yet.';
   const q = queues.find((x) => x.queueSid === target.queueSid);
   if (q?.position && q.tasksAhead) {
     summary += ` The task is #${q.position} in the queue (${plural(q.tasksAhead, 'task is', 'tasks are')} ahead).`;

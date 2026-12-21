@@ -45,7 +45,7 @@ const SINGLE: Record<string, TokenType> = {
  *   supported (unverified): a string runs to the next matching quote.
  * - Hyphens are documented as unsupported in expressions, so `-` is only accepted as the
  *   sign of a numeric literal.
- * - Single `=` is not in the docs but is accepted as an alias for `==` (unverified, SPEC 5.1).
+ * - Single `=` is not in the docs but is accepted as an alias for `==` (SPEC 5.1; confirmed live).
  */
 export function tokenize(src: string): Token[] {
   const tokens: Token[] = [];
@@ -97,6 +97,13 @@ export function tokenize(src: string): Token[] {
     const two = src.slice(i, i + 2);
     if (two === '==' || two === '!=' || two === '<=' || two === '>=') {
       tokens.push({ type: 'op', text: two, start, end: i + 2 });
+      i += 2;
+      continue;
+    }
+    if (two === '>-') {
+      // The TaskQueue docs list it as "contains"; live TaskRouter treats it as HAS (2026-12-21).
+      // Its documented twin `<-` did not behave as documented (it acted like `<`), so we reject it.
+      tokens.push({ type: 'word', text: 'HAS', start, end: i + 2 });
       i += 2;
       continue;
     }

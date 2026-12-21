@@ -2,6 +2,7 @@ import * as React from 'react';
 import * as Flex from '@twilio/flex-ui';
 import { FlexPlugin } from '@twilio/flex-plugin';
 import { Button } from '@twilio-paste/core/button';
+import { CustomizationProvider } from '@twilio-paste/core/customization';
 import { SearchIcon } from '@twilio-paste/icons/esm/SearchIcon';
 import { canUseExplainer } from './access';
 import { createApi } from './api';
@@ -28,6 +29,10 @@ export default class RoutingExplainerPlugin extends FlexPlugin {
 
   init(flex: typeof Flex, manager: Flex.Manager): void {
     if (!canUseExplainer(manager.user.roles)) return;
+
+    // Without this, every Paste component we render crashes: Flex does not share its theme.
+    // https://www.twilio.com/docs/flex/developer/ui/use-paste-with-a-plugin
+    flex.setProviders({ PasteThemeProvider: CustomizationProvider });
 
     const api = createApi({
       baseUrl: process.env.FLEX_APP_SERVERLESS_URL ?? '',

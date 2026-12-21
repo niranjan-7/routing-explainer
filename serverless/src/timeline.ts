@@ -8,6 +8,8 @@ import type { TimelineEvent } from './types';
 export interface RawEvent {
   eventType: string;
   eventDate: Date | string;
+  /** Millisecond time; `eventDate` only has seconds. */
+  eventDateMs?: number;
   description?: string;
   resourceSid?: string;
   eventData?: unknown;
@@ -55,48 +57,54 @@ const SPECS: Record<string, Spec> = {
   'workflow.skipped': { text: () => 'Skipped out of the workflow (skip_if)', tone: 'bad' },
 };
 
-/**
- * UNVERIFIED: the docs do not name the keys inside event_data for queue and reservation events
- * (they list Task/Worker/TaskQueueSid fields for the callback). We try the likely snake_case names
- * and fall back to no name; the label then simply omits it.
- */
-function pick(data: unknown, keys: string[]): string | undefined {
-  if (!data || typeof data !== 'object') return undefined;
-  const d = data as Record<string, unknown>;
-  for (const k of keys) if (typeof d[k] === 'string' && d[k]) return d[k] as string;
-  return undefined;
-}
-export const queueSidOf = (e: RawEvent) => pick(e.eventData, ['task_queue_sid', 'taskqueue_sid']);
-export const workerSidOf = (e: RawEvent) => pick(e.eventData, ['worker_sid']);
+/** Key names seen on live events (2026-12-21); the docs do not list them for these event types. */
+const nameIn = (e: RawEvent, key: 'task_queue_name' | 'worker_name'): string | undefined => {
+  const v = (e.eventData as Record<string, unknown> | null | undefined)?.[key];
+  return typeof v === 'string' && v ? v : undefined;
+};
 
-export function buildTimeline(
-  raw: RawEvent[],
-  names: { queues: Record<string, string>; workers: Record<string, string> },
-): TimelineEvent[] {
-  return (
-    raw
-      .map((e) => {
-        const date = new Date(e.eventDate);
-        return { e, date };
-      })
-      .filter(({ date }) => !Number.isNaN(date.getTime()))
-      // Ordering is not documented for the Events list, so sort here (stable for equal times).
-      .sort((a, b) => a.date.getTime() - b.date.getTime())
-      .map(({ e, date }) => {
-        const qs = queueSidOf(e);
-        const ws = workerSidOf(e);
-        const queueName = qs ? names.queues[qs] : undefined;
-        const workerName = ws ? names.workers[ws] : undefined;
-        const spec = SPECS[e.eventType];
-        const out: TimelineEvent = {
-          at: date.toISOString(),
-          eventType: e.eventType,
-          label: spec ? spec.text(queueName, workerName) : e.description || e.eventType,
-          tone: spec?.tone ?? 'info',
-        };
-        if (queueName) out.queueName = queueName;
-        if (workerName) out.workerName = workerName;
-        return out;
-      })
-  );
+/**
+ * TaskRouter stamps one routing move's events within a few ms and in no useful order (e.g.
+ * `workflow.target-matched` before `task.created`). Events this close together are shown in the
+ * order they logically happen instead.
+ */
+const SAME_MOVE_MS = 50;
+const ORDER = [
+  'task.created',
+  'workflow.entered',
+  'task-queue.timeout',
+  'task-queue.moved',
+  'workflow.target-matched',
+  'task-queue.entered',
+];
+const rank = (e: RawEvent): number => {
+  const i = ORDER.indexOf(e.eventType);
+  return i === -1 ? ORDER.length : i;
+};
+
+export function buildTimeline(raw: RawEvent[]): TimelineEvent[] {
+  // The list order is not documented either.
+  const sorted = raw
+    .map((e) => ({ e, ms: e.eventDateMs ?? new Date(e.eventDate).getTime(), move: 0 }))
+    .filter(({ ms }) => !Number.isNaN(ms))
+    .sort((a, b) => a.ms - b.ms);
+  sorted.forEach((x, i) => {
+    const prev = sorted[i - 1];
+    if (prev) x.move = prev.move + (x.ms - prev.ms > SAME_MOVE_MS ? 1 : 0);
+  });
+  return sorted
+    .sort((a, b) => a.move - b.move || rank(a.e) - rank(b.e))
+    .map(({ e, ms }) => {
+      const queueName = nameIn(e, 'task_queue_name');
+      const workerName = nameIn(e, 'worker_name');
+      const spec = SPECS[e.eventType];
+      return {
+        at: new Date(ms).toISOString(),
+        eventType: e.eventType,
+        label: spec ? spec.text(queueName, workerName) : e.description || e.eventType,
+        tone: spec?.tone ?? 'info',
+        ...(queueName ? { queueName } : {}),
+        ...(workerName ? { workerName } : {}),
+      };
+    });
 }

@@ -211,24 +211,27 @@ describe('toWorkerFilter', () => {
 });
 
 describe('probes (behaviour the docs leave open)', () => {
+  // What live TaskRouter answered on 2026-12-21 (translated to the fixture's workers).
   const ours: Record<string, string[] | typeof REJECT> = {
     'friendly_name != ""': ALL,
     'friendly_name has "x" or sid != ""': ALL,
     'friendly_name = friendly_name': ALL,
     'zz_missing == "x"': [],
-    'zz_missing != "x"': [],
+    'zz_missing != "x"': ALL,
     'zz_missing NOT IN ["x"]': [],
     'zz_missing < 5': [],
     'friendly_name == 3': [],
-    'friendly_name != 3': ALL,
+    'friendly_name != 3': [],
     'friendly_name == "NO_SUCH_NAME_UPPER"': [],
     'friendly_name < "c"': ['ann', 'ben'],
-    'friendly_name CONTAINS "a"': ['ann', 'cara', 'fay'],
+    '"4" == 4': ALL,
+    'sid HAS sid': ALL,
+    'friendly_name CONTAINS "A"': ['ann', 'cara', 'fay'],
     'friendly_name NOT IN ["ann", "ben"]': ['cara', 'dev', 'eli', 'fay'],
     'sid != "" OR sid == "" AND sid == "x"': ALL,
-    'NOT friendly_name == "x"': ALL, // TaskRouter accepts a prefix NOT
-    'friendly_name >- "a"': REJECT,
-    'friendly_name <- ["ann", "ben"]': REJECT,
+    'NOT friendly_name == "x"': REJECT,
+    'friendly_name >- "a"': [],
+    'friendly_name <- ["ann", "ben"]': [],
   };
   const asKeys = (m: Record<string, string[] | typeof REJECT>) =>
     Object.fromEntries(Object.entries(m).map(([e, v]) => [byExpr(e), v])) as Record<
@@ -246,24 +249,24 @@ describe('probes (behaviour the docs leave open)', () => {
     });
     expect(r.agrees).toBe(true); // probes never affect the main verdict
     const outcomes = Object.fromEntries(r.probes!.map((p) => [p.expression, p.outcome]));
-    expect(outcomes['NOT friendly_name == "x"']).toBe('we_reject');
-    expect(r.probes!.find((p) => p.outcome === 'we_reject')!.onlyTwilio).toHaveLength(6);
-    expect(r.probes!.find((p) => p.expression === 'friendly_name >- "a"')).toMatchObject({
+    expect(outcomes['friendly_name <- ["ann", "ben"]']).toBe('we_reject');
+    expect(r.probes!.filter((p) => p.outcome === 'we_reject')).toHaveLength(1);
+    expect(r.probes!.find((p) => p.expression === 'NOT friendly_name == "x"')).toMatchObject({
       outcome: 'agree',
       detail: 'Both reject it.',
     });
     expect(r.probes!.filter((p) => !['we_reject', 'agree'].includes(p.outcome))).toEqual([]);
   });
 
-  it('exposes a wrong assumption: TaskRouter treats != on a missing attribute as true', async () => {
-    const answers = asKeys({ ...ours, 'zz_missing != "x"': ALL });
+  it('would expose a change in TaskRouter: != on a missing attribute becoming false', async () => {
+    const answers = asKeys({ ...ours, 'zz_missing != "x"': [] });
     const r = await verifyTask(dataFor('chatCapacityFull'), hand({ ...SEEDED, ...answers }), {
       probes: true,
     });
     const p = r.probes!.find((x) => x.expression === 'zz_missing != "x"')!;
     expect(p.outcome).toBe('disagree');
-    expect(p.label).toMatch(/Missing attribute: != is false/);
-    expect(p.onlyTwilio).toHaveLength(6);
+    expect(p.label).toMatch(/Missing attribute: != is true/);
+    expect(p.onlyOurs).toHaveLength(6);
   });
 
   it('flags a probe our grammar accepts but TaskRouter refuses', async () => {

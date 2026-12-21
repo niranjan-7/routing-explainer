@@ -84,40 +84,68 @@ function isScalar(v: Value): v is Scalar {
   return typeof v === 'string' || typeof v === 'number' || typeof v === 'boolean';
 }
 
+const NUMERIC = /^-?\d+(\.\d+)?$/;
+
 /**
- * Comparison semantics. Documented: scalar operators on arrays are false, array operators on
- * scalars are false, a missing key resolves to NULL. Everything else here is UNVERIFIED and is
- * what the M4 verify endpoint must confirm: any comparison involving NULL is false (including
- * `!=` and `NOT IN`), string equality is case-sensitive, `==` across types is false while
- * `!=` across types is true, ordering is only defined for number/number and string/string.
+ * Puts two scalars on common ground, or returns null if they cannot be compared: a number and a
+ * numeric string compare as numbers; any other mix of types does not compare at all.
+ */
+function comparable(l: Scalar, r: Scalar): [Scalar, Scalar] | null {
+  if (typeof l === typeof r) return [l, r];
+  if (typeof l === 'number' && typeof r === 'string' && NUMERIC.test(r)) return [l, Number(r)];
+  if (typeof l === 'string' && typeof r === 'number' && NUMERIC.test(l)) return [Number(l), r];
+  return null;
+}
+
+/** HAS and IN: a scalar where a list is expected behaves as a one-element list. */
+function contains(list: Value, item: Value): boolean {
+  if (!isScalar(item)) return false;
+  return Array.isArray(list) ? list.includes(item) : list === item;
+}
+
+/**
+ * Comparison semantics, OBSERVED on live TaskRouter on 2026-12-21 through the Workers filter
+ * `TargetWorkersExpression` (rerun with the /routing-verify probes). The docs
+ * (https://www.twilio.com/docs/taskrouter/expression-syntax) are silent on most of this, and wrong
+ * that array operators on scalars are false:
+ *
+ * - Missing (null) equals only missing: `gone != "x"` is TRUE. Every other operator, including
+ *   ordering and NOT IN, is false when either side is missing.
+ * - Number vs numeric string compares as numbers (`level == "4"`). Any other type mix makes every
+ *   scalar operator false, `!=` included (`name != 3` is FALSE). HAS / IN do not convert.
+ * - Arrays: scalar operators are false, except `array != missing`, which is true.
+ * - CONTAINS ignores case and reads numbers as text. `==` and ordering are case-sensitive.
  */
 function compare(op: CompareOp, l: Value, r: Value): boolean {
   switch (op) {
     case '==':
-      return isScalar(l) && isScalar(r) && l === r;
-    case '!=':
-      return isScalar(l) && isScalar(r) && l !== r;
+    case '!=': {
+      if (l === null || r === null) return (l === r) === (op === '==');
+      const pair = isScalar(l) && isScalar(r) ? comparable(l, r) : null;
+      return pair !== null && (pair[0] === pair[1]) === (op === '==');
+    }
     case '<':
     case '<=':
     case '>':
     case '>=': {
-      const comparable =
-        (typeof l === 'number' && typeof r === 'number') ||
-        (typeof l === 'string' && typeof r === 'string');
-      if (!comparable) return false;
-      if (op === '<') return l < r;
-      if (op === '<=') return l <= r;
-      if (op === '>') return l > r;
-      return l >= r;
+      const pair = isScalar(l) && isScalar(r) ? comparable(l, r) : null;
+      if (!pair || typeof pair[0] === 'boolean') return false;
+      const [a, b] = pair;
+      if (op === '<') return a < b;
+      if (op === '<=') return a <= b;
+      if (op === '>') return a > b;
+      return a >= b;
     }
     case 'HAS':
-      return Array.isArray(l) && isScalar(r) && l.includes(r);
-    case 'CONTAINS':
-      return typeof l === 'string' && typeof r === 'string' && l.includes(r);
+      return contains(l, r);
+    case 'CONTAINS': {
+      const text = (v: Value) => typeof v === 'string' || typeof v === 'number';
+      return text(l) && text(r) && String(l).toLowerCase().includes(String(r).toLowerCase());
+    }
     case 'IN':
-      return isScalar(l) && Array.isArray(r) && r.includes(l);
+      return contains(r, l);
     case 'NOT IN':
-      return isScalar(l) && Array.isArray(r) && !r.includes(l);
+      return isScalar(l) && r !== null && !contains(r, l);
   }
 }
 

@@ -2,7 +2,7 @@ import type { Twilio } from 'twilio';
 import { fetchRoutingData } from './fetch';
 import { buildReport, ReportError } from './report';
 import { twilioWorkerLister } from './twilio-lister';
-import { buildTimeline, workerSidOf, type RawEvent } from './timeline';
+import { buildTimeline, type RawEvent } from './timeline';
 import type {
   ErrorBody,
   PendingTasksResponse,
@@ -182,7 +182,6 @@ export async function handleRoutingTasks(
 const EVENT_CAP = 500;
 /** TaskRouter keeps events 30 days and answers 400 for a StartDate older than that. */
 const RETENTION_DAYS = 30; // https://www.twilio.com/docs/taskrouter/api/event
-const WORKER_NAME_CAP = 20;
 
 /** The task's TaskRouter events as a timeline (SPEC 2, stretch). Read-only. */
 export async function handleRoutingTimeline(
@@ -204,32 +203,22 @@ export async function handleRoutingTimeline(
     const raw: RawEvent[] = events.slice(0, EVENT_CAP).map((e) => ({
       eventType: e.eventType,
       eventDate: e.eventDate,
+      eventDateMs: e.eventDateMs,
       description: e.description,
       resourceSid: e.resourceSid,
       eventData: e.eventData,
     }));
-    const queues: Record<string, string> = {};
-    for (const q of await ws.taskQueues.list({ limit: 200 })) queues[q.sid] = q.friendlyName;
-    const workers: Record<string, string> = {};
-    const wanted = [...new Set(raw.map(workerSidOf).filter((x): x is string => !!x))];
-    for (const sid of wanted.slice(0, WORKER_NAME_CAP)) {
-      try {
-        workers[sid] = (await ws.workers(sid).fetch()).friendlyName;
-      } catch {
-        /* a deleted worker just stays unnamed */
-      }
-    }
     const note =
       events.length > EVENT_CAP
         ? `Showing the first ${EVENT_CAP} events.`
         : raw.length === 0
-          ? `No events found. TaskRouter keeps events for ${RETENTION_DAYS} days, so older tasks have none.`
+          ? `No events yet. TaskRouter can take a few seconds to record them, and keeps them for ${RETENTION_DAYS} days.`
           : null;
     return {
       status: 200,
       body: {
         generatedAt: now.toISOString(),
-        events: buildTimeline(raw, { queues, workers }),
+        events: buildTimeline(raw),
         note,
       },
     };

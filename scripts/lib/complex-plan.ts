@@ -8,7 +8,8 @@
 import type { ChannelKey, DemoWorker, WorkflowConfiguration } from './demo-plan';
 
 export type ComplexQueueKey = 'claimsSenior' | 'claimsAll' | 'fraud';
-export type ComplexScenarioKey = 'escalation' | 'stickyAgent' | 'regional' | 'missedReservation';
+export type ComplexScenarioKey =
+  'escalation' | 'stickyAgent' | 'regional' | 'missedReservation' | 'looseTypes';
 
 export interface ComplexWorker extends Omit<DemoWorker, 'activity'> {
   activity: 'Available' | 'Unavailable' | 'Offline';
@@ -121,6 +122,20 @@ export function buildComplexConfiguration(
           expression: 'department == "fraud" AND tags HAS "urgent"',
           targets: [{ queue: q.fraud, timeout: DAY }],
         },
+        {
+          // Rules the docs leave open or get wrong, in a real filter and a real target expression:
+          // != on a missing attribute, numeric text vs number, case-blind CONTAINS, HAS on a scalar.
+          filter_friendly_name: 'Loose types',
+          expression:
+            'department == "returns" AND status != "closed" AND amount == "50" AND note CONTAINS "REFUND" AND amount HAS 50',
+          targets: [
+            {
+              queue: q.claimsAll,
+              expression: 'worker.level >= task.min_level AND worker.nickname != "x"',
+              timeout: DAY,
+            },
+          ],
+        },
       ],
       default_filter: { queue: q.claimsSenior },
     },
@@ -211,6 +226,19 @@ export const COMPLEX_SCENARIOS: (ComplexTask & {
       step: 1,
       queue: 'Fraud',
       near: { ivy: 'activity_unavailable' },
+    },
+  },
+  {
+    // No `status`; `min_level` is text. If TaskRouter read any clause differently, the task would
+    // land in the default queue (Claims Senior) instead of Claims All.
+    key: 'looseTypes',
+    channel: 'chat',
+    attributes: { department: 'returns', amount: 50, note: 'refund please', min_level: '4' },
+    expected: {
+      filter: 'Loose types',
+      step: 1,
+      queue: 'Claims All',
+      near: { gus: 'activity_unavailable', jon: 'no_capacity' },
     },
   },
 ];

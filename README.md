@@ -6,8 +6,8 @@ reason they can or cannot take it (failed expression clause with actual values, 
 capacity), plus a plain-English verdict, a timeline of TaskRouter events, and a Verify button that
 cross-checks our evaluator against TaskRouter's own.
 
-> Status: built and tested offline only. It has **not** been run against a live TaskRouter workspace
-> or inside Flex yet; see "Not verified" below. Demo GIF: not recorded yet (needs a live Flex).
+> Status: works in a real dev Flex account, running locally. Not deployed yet. Demo GIF: not
+> recorded yet.
 
 ## Architecture
 
@@ -24,7 +24,7 @@ flowchart LR
 | Path                        | What                                                                               |
 | --------------------------- | ---------------------------------------------------------------------------------- |
 | `packages/expr`             | Pure TS TaskRouter expression engine with traces and failure explanations          |
-| `scripts/`                  | `seed-demo.ts`: builds a demo workspace with five stuck-task scenarios             |
+| `scripts/`                  | `seed-demo.ts`: builds a demo workspace with ten stuck-task scenarios              |
 | `serverless/`               | Functions: `routing-report`, `routing-verify`, `routing-tasks`, `routing-timeline` |
 | `plugin-routing-explainer/` | Flex UI 2.x plugin (Paste) and a no-Flex browser harness                           |
 
@@ -32,19 +32,26 @@ flowchart LR
 
 ```
 npm install
-npm test                                              # 207 + 36 + 106 + 35 tests, offline
+npm test                                              # offline
 npm run harness -w plugin-routing-explainer           # UI on fake-but-real report data
 ```
 
 Against a live **dev** Flex account only (never real customer data): set `serverless/.env` from
-`.env.example`, run `npx tsx scripts/seed-demo.ts`, then follow `serverless/README.md` to deploy the
+`.env.example`, seed the demo (`scripts/README.md`; a Flex account
+needs `--into-workspace`), then follow `serverless/README.md` to deploy the
 Functions and `plugin-routing-explainer/README.md` to build and release the plugin.
+
+## Verified live (2026-12-22, dev Flex account, Flex UI 2.19)
+
+- All ten seeded scenarios show the expected verdict, and the evaluator agrees with TaskRouter on
+  every Verify check. The rules learned on the way are in `packages/expr/README.md`.
+- The plugin runs inside Flex (`npm start`) with the Functions running locally: task list, report,
+  worker table, timeline, Verify, and the button in the Teams view.
 
 ## Not verified
 
-- Nothing has run against live TaskRouter or Flex. `/routing-verify` probes are how undocumented
-  expression behaviour gets settled on first live run (`packages/expr/README.md`).
-- Events (`/routing-timeline`): the docs do not state result order, or the key names inside
-  `event_data` for queue and reservation events. We sort ourselves and look names up defensively.
-  Events are kept 30 days.
-- Deployment to a dev Flex account (the M6 "done" criterion) has not happened.
+- Deployed Functions and a released plugin (the M6 "done" criterion): nothing has been deployed.
+- The button on an agent's own task canvas, and access as a `supervisor` (tested as `admin`).
+- Undocumented expression rules were observed through the Workers filter; the `looseTypes` scenario
+  confirms the main ones in a workflow filter and a routing step, not all of them.
+- Verify can hit TaskRouter's rate limit on expression queries if it is run repeatedly.

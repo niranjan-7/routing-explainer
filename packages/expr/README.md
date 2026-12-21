@@ -34,7 +34,7 @@ or         := and ( "OR" and )*
 and        := condition ( "AND" condition )*
 condition  := "(" or ")" | operand [ operator operand ]
 operator   := "==" | "=" | "!=" | "<" | "<=" | ">" | ">="
-            | "HAS" | "CONTAINS" | "IN" | "NOT" "IN"
+            | "HAS" | ">-" | "CONTAINS" | "IN" | "NOT" "IN"
 operand    := string | number | "true" | "false" | array | identifier
 array      := "[" [ operand ( "," operand )* ] "]"
 identifier := name ( "." name | "[" integer "]" )*
@@ -60,27 +60,31 @@ the worker's attributes merged with the built-ins TaskRouter exposes (`sid`, `fr
 
 ## Semantics
 
-Documented by Twilio (https://www.twilio.com/docs/taskrouter/expression-syntax):
+Checked against **live TaskRouter on 2026-12-21** (Workers filter, `TargetWorkersExpression`). The
+docs (https://www.twilio.com/docs/taskrouter/expression-syntax) leave most of this open.
 
-- Scalar operators (`== != < <= > >= CONTAINS`) applied to arrays are `false`.
-- Array operators (`HAS`, `IN`, `NOT IN`) applied to the wrong shapes are `false`.
-- A missing key resolves to NULL.
-- `skip_if` variables: `workers.available`, `workers.unavailable`, `workers.<WAxx>`
-  (https://www.twilio.com/docs/taskrouter/worker-presence).
+| Behaviour                                                                                   | Docs                    |
+| ------------------------------------------------------------------------------------------- | ----------------------- |
+| Missing equals only missing: `gone != "x"` is **true**; ordering, `HAS`, `NOT IN` are false | only "resolves to NULL" |
+| Number vs numeric text converts: `level == "4"` matches 4. `HAS`/`IN` do not convert        | silent                  |
+| Any other type mix is false for every scalar operator, **including `!=`**                   | "discouraged"           |
+| Scalar operators on arrays are false (but `array != missing` is true)                       | agrees                  |
+| `HAS`/`IN`/`NOT IN` on a scalar treat it as a one-element list: `level HAS 4` can be true   | **says false**          |
+| `CONTAINS` ignores case and reads numbers as text; `==` and ordering are case-sensitive     | silent                  |
+| `>-` means `HAS`                                                                            | **says contains**       |
+| `=` means `==`; keywords are case-insensitive; `AND` binds tighter than `OR`                | silent                  |
+| Prefix `NOT` is a syntax error                                                              | silent                  |
 
-**Unverified** (not pinned down by the docs; implemented as below and to be confirmed against real
-TaskRouter by the verify endpoint in M4):
+`skip_if` variables: `workers.available`, `workers.unavailable`, `workers.<WAxx>`
+(https://www.twilio.com/docs/taskrouter/worker-presence).
 
-1. Single `=` is accepted as an alias of `==`.
-2. Keywords are case-insensitive.
-3. `AND` binds tighter than `OR`.
-4. Any comparison involving NULL is `false`, including `!=` and `NOT IN`.
-5. String comparison is case-sensitive; ordering of strings is lexicographic.
-6. `==` across different types is `false`, `!=` across different types is `true`; ordering is only
-   defined number-vs-number and string-vs-string.
-7. String literals have no escape sequences.
-8. A prefix `NOT` is rejected (`NOT IN` only).
-9. `task.x` inside a filter expression is accepted.
+**Still open:**
+
+1. String literals have no escape sequences.
+2. `task.x` inside a filter expression is accepted.
+3. `<-` is documented as "in list" but behaved like `<`; we reject it rather than guess.
+4. We accept a bare operand (`vip`) as a condition; TaskRouter rejected a bare numeric attribute.
+5. `CONTAINS` with a number on the right, and `HAS` on boolean values.
 
 `/routing-verify` (see `serverless/README.md`) runs probe expressions for these against real TaskRouter.
 

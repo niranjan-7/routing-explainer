@@ -90,7 +90,7 @@ describe('allOffline', () => {
 
   it('writes the verdict', () => {
     expect(r.verdict.summary).toContain('0 workers can take this task');
-    expect(r.verdict.summary).toContain('1 match the expression but is Offline');
+    expect(r.verdict.summary).toContain('1 matches the expression but is Offline');
     expect(r.verdict.summary).toContain('Step 1 (French) was skipped by skip_if');
   });
 });

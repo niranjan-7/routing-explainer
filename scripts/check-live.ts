@@ -4,6 +4,7 @@
  * scripts/.seed-state.json, after re-checking its name.
  *
  *   npm run check:live -w scripts                # all scenarios
+ *   npm run check:live -w scripts -- escalation   # only the named scenarios
  *   npm run check:live -w scripts -- --probes    # also settle the behaviours the docs leave open
  *   npm run check:live -w scripts -- --save      # write the reports to plugin harness/dist
  */
@@ -17,7 +18,7 @@ import type { RoutingReport, TimelineResponse, VerifyReport } from '../serverles
 import { verifyTask } from '../serverless/src/verify';
 import { COMPLEX_SCENARIOS, type Expected } from './lib/complex-plan';
 import { DEMO_PREFIX } from './lib/demo-plan';
-import type { SeedState } from './lib/seeder';
+import { SHARED_PREFIX, type SeedState } from './lib/seeder';
 import { createClient } from './lib/twilio-api';
 
 const STATE_FILE = join(__dirname, '.seed-state.json');
@@ -46,6 +47,8 @@ const BASE: Record<string, Expected> = {
   backlog: { filter: 'VIP', step: 1, queue: 'VIP', near: { dev: 'no_capacity' } },
 };
 
+const bare = (name: string | null | undefined) => name?.replace(SHARED_PREFIX, '');
+
 /** Differences between a report and what the scenario was built to show. */
 function problems(r: RoutingReport, e: Expected): string[] {
   const out: string[] = [];
@@ -55,13 +58,17 @@ function problems(r: RoutingReport, e: Expected): string[] {
   const i = r.currentTargetIndex;
   want('filter', r.filterTrace.find((f) => f.winner)?.friendlyName, e.filter);
   want('step', i === null ? null : i + 1, e.step);
-  want('queue (ours)', i === null ? null : r.targetTrace[i]?.queueName, e.queue);
-  want('queue (TaskRouter)', r.task.queueName, e.queue);
+  want('queue (ours)', i === null ? null : bare(r.targetTrace[i]?.queueName), e.queue);
+  want('queue (TaskRouter)', bare(r.task.queueName), e.queue);
   want('eligible workers', r.verdict.eligibleWorkers, 0);
   if (i !== null) {
     for (const w of r.workers) {
       const codes = w.cells[i]?.reasons.map((x) => x.code) ?? [];
-      want(`${w.friendlyName} reason`, codes[0], e.near[w.friendlyName] ?? 'expression_failed');
+      want(
+        `${w.friendlyName} reason`,
+        codes[0],
+        e.near[bare(w.friendlyName)!] ?? 'expression_failed',
+      );
     }
   }
   return out.concat(r.warnings.map((w) => `warning: ${w}`));
@@ -72,10 +79,13 @@ async function main(): Promise<void> {
   if (!existsSync(STATE_FILE)) throw new Error('No scripts/.seed-state.json. Run the seed first.');
   const state = JSON.parse(readFileSync(STATE_FILE, 'utf8')) as SeedState;
   const client = createClient(process.env);
-  const live = await client.taskrouter.v1.workspaces(state.workspaceSid).fetch();
-  if (live.friendlyName !== state.friendlyName || !live.friendlyName.startsWith(DEMO_PREFIX)) {
-    throw new Error(`Refusing: "${live.friendlyName}" is not the workspace the seed created.`);
-  }
+  const ws = client.taskrouter.v1.workspaces(state.workspaceSid);
+  // Shared mode: the workspace is not ours, but the recorded workflow must be.
+  const live = await (state.shared ? ws.workflows(state.workflowSid) : ws).fetch();
+  const ours = state.shared
+    ? live.friendlyName.startsWith(SHARED_PREFIX)
+    : live.friendlyName === state.friendlyName && live.friendlyName.startsWith(DEMO_PREFIX);
+  if (!ours) throw new Error(`Refusing: "${live.friendlyName}" was not created by the seed.`);
 
   const lister = twilioWorkerLister(client, state.workspaceSid);
   const deps: HandlerDeps = {
@@ -84,11 +94,13 @@ async function main(): Promise<void> {
     client,
     workspaceSid: state.workspaceSid,
   };
-  const scenarios: [string, Expected | null][] = [
+  const only = [...args].filter((a) => !a.startsWith('--'));
+  const all: [string, Expected | null][] = [
     ...Object.entries(BASE),
     ['wrongChannel', null], // reasons differ per worker; checked below
     ...COMPLEX_SCENARIOS.map((s): [string, Expected] => [s.key, s.expected]),
   ];
+  const scenarios = all.filter(([k]) => only.length === 0 || only.includes(k));
 
   const saved: Record<
     string,
@@ -107,7 +119,7 @@ async function main(): Promise<void> {
     const bad = expected ? problems(report, expected) : [];
     if (key === 'wrongChannel') {
       const code = (name: string) =>
-        report.workers.find((w) => w.friendlyName === name)?.cells[0]?.reasons[0]?.code;
+        report.workers.find((w) => bare(w.friendlyName) === name)?.cells[0]?.reasons[0]?.code;
       if (code('ann') !== 'channel_unavailable') bad.push(`ann reason: got ${code('ann')}`);
       if (code('ben') !== 'no_capacity') bad.push(`ben reason: got ${code('ben')}`);
     }

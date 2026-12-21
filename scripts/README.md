@@ -10,6 +10,18 @@ npm run seed -w scripts                      # create the workspace and tasks
 npm run teardown -w scripts                  # delete everything this script created
 ```
 
+## Flex accounts
+
+A Flex account can have only one workspace (error 20001), so seed into it, with the owner's OK:
+
+```
+npm run seed -w scripts -- --into-workspace=WSxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+```
+
+Every queue, workflow and worker is then named `rxdemo_*` and every task carries `demo_seed`. No
+channel, activity or setting is changed. Teardown re-checks all recorded items before deleting any,
+deletes only those, and never the workspace.
+
 ## Safety
 
 - The workspace is created by the script; every later call uses that SID.
@@ -42,17 +54,17 @@ and workers (gus, hal, ivy, jon):
 | `escalation`        | Nested attributes and AND/OR filter; two 60 s steps time out, then step 3 finds only hal, who is Offline |
 | `stickyAgent`       | `worker.friendly_name == task.preferred_agent`; the preferred agent, gus, is Unavailable                 |
 | `regional`          | Array literal `IN`; step 1 always skipped (`1 == 1`); nobody speaks the language in step 2               |
-| `missedReservation` | ivy is reserved, does not answer within 30 s, and TaskRouter moves her out of the available pool         |
+| `missedReservation` | ivy is reserved, does not answer within 30 s, and TaskRouter moves ivy out of the available pool         |
+| `looseTypes`        | Missing attribute with `!=`, numeric text, case-blind `CONTAINS`, `HAS` on a single value                |
 
 `npm run check:live -w scripts` runs the real report, verify and timeline code against the seeded
 workspace and compares every scenario with what it was built to show. Wait about 3 minutes after
 seeding so the timed steps have passed.
 
-## Unverified until the first live run
+## Confirmed live (2026-12-21)
 
-- Accepting a reservation via `reservationStatus: accepted` (the Reservations docs page was
-  unreachable while writing this).
-- Default task channels and default worker-channel capacity (not documented), so both are set
-  explicitly.
-- Whether deleting a workspace cascades (not documented), so teardown deletes tasks, workflows,
-  queues and workers first.
+- `reservationStatus: accepted` works and fills the worker's capacity.
+- A Flex workspace already has the `chat`, `sms` and `voice` channels.
+- A worker who lets a reservation time out is moved to the workspace's timeout activity (Offline).
+
+Still open: whether deleting a workspace cascades, so teardown deletes children first.

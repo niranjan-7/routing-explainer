@@ -36,6 +36,12 @@ npm run start -w serverless
 During development point `TWILIO_WORKSPACE_SID` only at the workspace created by
 `scripts/seed-demo.ts`.
 
+### Deploy
+
+`npm run deploy -w serverless` uploads the bundled Functions and `TWILIO_WORKSPACE_SID` as the
+`routing-explainer` service. The URLs are public, but every request needs a valid Flex token with
+the `supervisor` or `admin` role.
+
 ## `/routing-verify` (M4)
 
 `POST { Token, taskSid, probes? }` asks TaskRouter the same questions our evaluator answers, and diffs

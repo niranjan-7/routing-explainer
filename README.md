@@ -6,8 +6,7 @@ reason they can or cannot take it (failed expression clause with actual values, 
 capacity), plus a plain-English verdict, a timeline of TaskRouter events, and a Verify button that
 cross-checks our evaluator against TaskRouter's own.
 
-> Status: works in a real dev Flex account, running locally. Not deployed yet. Demo GIF: not
-> recorded yet.
+> Status: deployed to a dev Flex account and working there. Demo GIF: not recorded yet.
 
 ## Architecture
 
@@ -47,10 +46,11 @@ Functions and `plugin-routing-explainer/README.md` to build and release the plug
   every Verify check. The rules learned on the way are in `packages/expr/README.md`.
 - The plugin runs inside Flex (`npm start`) with the Functions running locally: task list, report,
   worker table, timeline, Verify, and the button in the Teams view.
+- Deployed Functions and the released plugin work in hosted Flex UI 2.17: task list, report, timeline
+  and Verify.
 
 ## Not verified
 
-- Deployed Functions and a released plugin (the M6 "done" criterion): nothing has been deployed.
 - The button on an agent's own task canvas, and access as a `supervisor` (tested as `admin`).
 - Undocumented expression rules were observed through the Workers filter; the `looseTypes` scenario
   confirms the main ones in a workflow filter and a routing step, not all of them.

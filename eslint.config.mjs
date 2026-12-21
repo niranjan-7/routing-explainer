@@ -10,6 +10,7 @@ export default tseslint.config(
       '**/node_modules/**',
       'plugin-routing-explainer/build/**',
       'plugin-routing-explainer/tools/*.js',
+      'serverless/tools/*.js',
       'plugin-routing-explainer/webpack.config.js',
       'plugin-routing-explainer/harness/serve.js',
       'plugin-routing-explainer/public/*.js',

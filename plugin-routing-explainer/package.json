@@ -1,12 +1,13 @@
 {
   "name": "plugin-routing-explainer",
-  "version": "0.0.1",
+  "version": "0.0.3",
   "private": true,
   "description": "Flex supervisor plugin: why isn't this task routing?",
   "scripts": {
     "start": "node tools/start.js",
     "prebuild": "node tools/link-deps.js",
     "build": "flex-plugin build",
+    "deploy": "node tools/deploy.js",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test": "jest",
     "harness:data": "tsx harness/make-reports.ts",

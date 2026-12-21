@@ -79,6 +79,18 @@ describe('buildTimeline', () => {
     ]);
   });
 
+  it('shows a missed offer before the re-match it causes', () => {
+    const at = (eventType: string, eventDateMs: number) => ({
+      ...ev(eventType, new Date(eventDateMs).toISOString()),
+      eventDateMs,
+    });
+    const out = buildTimeline([
+      at('workflow.target-matched', 1797895754100),
+      at('reservation.timeout', 1797895754110),
+    ]);
+    expect(out.map((e) => e.eventType)).toEqual(['reservation.timeout', 'workflow.target-matched']);
+  });
+
   it('copes with unknown event types and missing event_data keys', () => {
     const out = buildTimeline([
       ev('something.new', '2026-12-04T10:00:00Z'),

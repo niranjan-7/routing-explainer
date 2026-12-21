@@ -72,6 +72,9 @@ const SAME_MOVE_MS = 50;
 const ORDER = [
   'task.created',
   'workflow.entered',
+  // A missed or refused offer is what sends the task back through its step.
+  'reservation.timeout',
+  'reservation.rejected',
   'task-queue.timeout',
   'task-queue.moved',
   'workflow.target-matched',

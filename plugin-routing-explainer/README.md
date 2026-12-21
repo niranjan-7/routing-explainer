@@ -44,6 +44,17 @@ npm start -w plugin-routing-explainer          # Flex on http://localhost:3100 (
 For the Functions, `serverless/.env` must name the workspace to explain. An account without SSO signs in with "Log in with Twilio".
 `tools/start.js` works around `flex-plugin start` problems on Windows and leaves `~/.twilio-cli` alone.
 
+## Deploy
+
+```
+npm run deploy -w serverless                   # Functions, as the "routing-explainer" service
+npm run deploy -w plugin-routing-explainer     # build, upload, and turn on in Flex
+```
+
+Both use the account in `serverless/.env`. Bump `version` in `package.json` before each plugin deploy.
+Other active plugins stay on. To undo, release the previous configuration (printed at the end) or
+turn the plugin off in Flex under Admin > Plugins.
+
 ## Paste version
 
 Keep `@twilio-paste/core` 15 and `icons` 9: the versions Flex UI 2.19 uses itself and Twilio

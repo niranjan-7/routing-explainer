@@ -330,3 +330,21 @@ export interface OverviewResponse {
   /** More tasks are waiting than were checked. */
   hasMore: boolean;
 }
+
+// ---------------------------------------------------------------------------------------------
+// /routing-suggest: small changes that would get the task moving, each one checked with "what if"
+
+export interface SuggestedFix {
+  workerSid: string;
+  workerName: string;
+  /** Can be sent to /routing-whatif as it is. Attributes hold the complete new value. */
+  change: WorkerChange;
+}
+
+export interface SuggestResponse {
+  generatedAt: string;
+  /** Easiest first. */
+  fixes: SuggestedFix[];
+  /** Why there are none. */
+  note: string | null;
+}

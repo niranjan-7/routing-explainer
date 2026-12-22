@@ -6,6 +6,7 @@ import * as React from 'react';
 import { render } from 'react-dom';
 import { Theme } from '@twilio-paste/core/theme';
 import type { ScenarioKey } from '../../scripts/lib/demo-plan';
+import { suggest } from '../../serverless/src/suggest';
 import { whatIf } from '../../serverless/src/whatif';
 import { dataFor } from '../../serverless/test/fixtures';
 import type { Api } from '../src/api';
@@ -65,6 +66,12 @@ const api: Api = {
   overview: async () => {
     const o = (await (await fetch('overview.json')).json()) as OverviewResponse;
     return { ...o, tasks: o.tasks.map((t) => ({ ...t, sid: sidOf(t.sid.replace('WT_', '')) })) };
+  },
+  suggest: async (sid) => {
+    const data = dataFor(sid.replace('WT_', '') as ScenarioKey);
+    for (const w of data.workers)
+      data.workerChannels[w.sid] ??= { assigned: 0, configured: 1, available: true };
+    return suggest(data);
   },
   whatIf: async (sid, changes) => {
     const data = dataFor(sid.replace('WT_', '') as ScenarioKey);

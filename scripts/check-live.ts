@@ -8,6 +8,7 @@
  *   npm run check:live -w scripts -- --probes    # also settle the behaviours the docs leave open
  *   npm run check:live -w scripts -- --lint      # only print what the workflow linter finds
  *   npm run check:live -w scripts -- --overview  # only compare the stuck-task causes
+ *   npm run check:live -w scripts -- --suggest   # only re-check every suggested fix
  *   npm run check:live -w scripts -- --save      # write the reports to plugin harness/dist
  */
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -17,6 +18,7 @@ import { handleRoutingTimeline, type HandlerDeps } from '../serverless/src/handl
 import { lint } from '../serverless/src/lint';
 import { overview } from '../serverless/src/overview';
 import { buildReport } from '../serverless/src/report';
+import { suggest, suggestCandidates } from '../serverless/src/suggest';
 import { twilioWorkerLister } from '../serverless/src/twilio-lister';
 import type {
   StuckCause,
@@ -25,6 +27,7 @@ import type {
   VerifyReport,
 } from '../serverless/src/types';
 import { verifyTask } from '../serverless/src/verify';
+import { whatIf, whatIfCandidates } from '../serverless/src/whatif';
 import { COMPLEX_SCENARIOS, type Expected } from './lib/complex-plan';
 import { DEMO_PREFIX } from './lib/demo-plan';
 import { SHARED_PREFIX, type SeedState } from './lib/seeder';
@@ -139,6 +142,32 @@ async function main(): Promise<void> {
     }
     console.log(`${o.tasks.length} waiting tasks, ${wrong} wrong, ${Date.now() - t0} ms.`);
     if (wrong) process.exitCode = 1;
+    return;
+  }
+
+  if (args.has('--suggest')) {
+    const waiting = await ws.tasks.list({ assignmentStatus: ['pending'] });
+    let checked = 0;
+    let wrong = 0;
+    for (const [key, sid] of Object.entries(state.tasks)) {
+      if (!waiting.some((t) => t.sid === sid)) continue;
+      const read = (candidates: typeof suggestCandidates) =>
+        fetchRoutingData(client, state.workspaceSid, sid, 10, { candidates });
+      const s = suggest(await read(suggestCandidates));
+      console.log(`${key}: ${s.fixes.length} fixes${s.note ? ` (${s.note})` : ''}`);
+      for (const f of s.fixes) {
+        // A fresh reading, through the same path the "Try it" button uses.
+        const changes = { workers: { [f.workerSid]: f.change } };
+        const { after } = whatIf(await read((d) => whatIfCandidates(d, changes)), changes);
+        const row = after.workers.find((w) => w.sid === f.workerSid);
+        const ok = row?.cells[after.currentTargetIndex ?? -1]?.eligible === true;
+        checked++;
+        if (!ok) wrong++;
+        console.log(`  ${ok ? 'ok  ' : 'FAIL'} ${f.workerName} ${JSON.stringify(f.change)}`);
+      }
+    }
+    console.log(`${checked} fixes checked, ${wrong} wrong.`);
+    if (wrong || checked === 0) process.exitCode = 1;
     return;
   }
 

@@ -13,6 +13,8 @@ export type {
   Reason,
   RoutingReport,
   StuckCause,
+  SuggestedFix,
+  SuggestResponse,
   TargetStatus,
   TargetTraceEntry,
   TimelineEvent,

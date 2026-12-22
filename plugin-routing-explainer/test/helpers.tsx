@@ -25,6 +25,7 @@ export function fakeApi(over: Partial<Api> = {}): Api {
     lint: jest.fn().mockRejectedValue(new Error('lint not stubbed')),
     whatIf: jest.fn().mockRejectedValue(new Error('whatIf not stubbed')),
     overview: jest.fn().mockRejectedValue(new Error('overview not stubbed')),
+    suggest: jest.fn().mockRejectedValue(new Error('suggest not stubbed')),
     ...over,
   } as Api;
 }

@@ -115,6 +115,15 @@ its report. Read-only, same auth. The workspace is read once for all tasks.
 If workers are held back for different reasons, the one closest to being solved is the cause: busy
 before channel off, before not available, before no match.
 
+## `/routing-suggest` (M11)
+
+`POST { Token, taskSid }` returns up to 5 changes to one worker that would let that worker take the
+task: go available, more capacity, accept the channel, or new attribute values worked out from the
+expressions. Each is run through "what if" first and dropped if it doesn't work. Attribute changes are
+only suggested if nothing simpler works, and then as few as possible. Nothing is saved. Same auth.
+It does not suggest changes to the task or the workflow. `npm run check:live -w scripts -- --suggest`
+re-checks every suggestion for the demo tasks on fresh data.
+
 ## How the current step is chosen
 
 1. Walk the matching filter's targets, adding each `timeout`; the task's age picks the step.

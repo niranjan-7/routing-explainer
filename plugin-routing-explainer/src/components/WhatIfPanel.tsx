@@ -11,9 +11,11 @@ import { Table, TBody, Td, Th, THead, Tr } from '@twilio-paste/core/table';
 import { Text } from '@twilio-paste/core/text';
 import { ApiError, type Api } from '../api';
 import { reasonText } from '../format';
-import type { RoutingReport, WhatIfResponse, WorkerCell } from '../types';
+import type { RoutingReport, SuggestResponse, WhatIfResponse, WorkerCell } from '../types';
 import {
   differences,
+  fixText,
+  fixToDrafts,
   parseValue,
   readAttribute,
   showValue,
@@ -26,6 +28,12 @@ type State =
   | { kind: 'loading' }
   | { kind: 'error'; message: string }
   | { kind: 'done'; result: WhatIfResponse };
+
+type Suggestions =
+  | { kind: 'idle' }
+  | { kind: 'loading' }
+  | { kind: 'error'; message: string }
+  | { kind: 'done'; data: SuggestResponse };
 
 const answer = (c: WorkerCell | undefined): string =>
   !c ? 'No active step' : c.eligible ? 'Can take it' : c.reasons.map(reasonText).join('; ');
@@ -69,6 +77,7 @@ export const WhatIfPanel: React.FC<{ api: Api; report: RoutingReport }> = ({ api
   const [error, setError] = React.useState<string | null>(null);
   const [drafts, setDrafts] = React.useState<Draft[]>([]);
   const [state, setState] = React.useState<State>({ kind: 'idle' });
+  const [ideas, setIdeas] = React.useState<Suggestions>({ kind: 'idle' });
   const request = React.useRef(0);
 
   const choose = (t: string, f: Draft['field'] | ''): void => {
@@ -115,11 +124,23 @@ export const WhatIfPanel: React.FC<{ api: Api; report: RoutingReport }> = ({ api
     editDrafts([...others, { target, field, value: parsed, label }]);
   };
 
-  const run = async (): Promise<void> => {
+  const suggest = async (): Promise<void> => {
+    setIdeas({ kind: 'loading' });
+    try {
+      setIdeas({ kind: 'done', data: await api.suggest(report.task.sid) });
+    } catch (e) {
+      setIdeas({
+        kind: 'error',
+        message: e instanceof ApiError ? e.message : 'Could not look for fixes.',
+      });
+    }
+  };
+
+  const run = async (list: Draft[]): Promise<void> => {
     const id = ++request.current;
     setState({ kind: 'loading' });
     try {
-      const result = await api.whatIf(report.task.sid, toChanges(drafts));
+      const result = await api.whatIf(report.task.sid, toChanges(list));
       if (id === request.current) setState({ kind: 'done', result });
     } catch (e) {
       if (id === request.current)
@@ -141,6 +162,59 @@ export const WhatIfPanel: React.FC<{ api: Api; report: RoutingReport }> = ({ api
       <Text as="p">
         Try changes to a worker or the task and see whether it would route. Nothing is saved.
       </Text>
+      <Box marginTop="space40">
+        <Button
+          variant="secondary"
+          onClick={() => void suggest()}
+          loading={ideas.kind === 'loading'}
+        >
+          Suggest fixes
+        </Button>
+        <Box marginTop="space40" aria-live="polite">
+          {ideas.kind === 'error' && (
+            <Alert variant="error">
+              <Text as="p">{ideas.message}</Text>
+            </Alert>
+          )}
+          {ideas.kind === 'done' && ideas.data.note && <Text as="p">{ideas.data.note}</Text>}
+          {ideas.kind === 'done' && ideas.data.fixes.length > 0 && (
+            <Box data-testid="fixes">
+              <Text as="p">Any one of these would let a worker take the task:</Text>
+              <Box as="ul" margin="space0" padding="space0" style={{ listStyle: 'none' }}>
+                {ideas.data.fixes.map((fix) => {
+                  const list = fixToDrafts(fix, report);
+                  const text = fixText(list, fix.workerName);
+                  return (
+                    <Box
+                      as="li"
+                      key={fix.workerSid}
+                      display="flex"
+                      columnGap="space40"
+                      marginTop="space20"
+                    >
+                      <Text as="span">{text}</Text>
+                      <Button
+                        variant="link"
+                        size="reset"
+                        aria-label={`Try ${text}`}
+                        onClick={() => {
+                          editDrafts(list);
+                          void run(list);
+                        }}
+                      >
+                        Try it
+                      </Button>
+                    </Box>
+                  );
+                })}
+              </Box>
+              {ideas.data.fixes.some((f) => f.change.attributes) && (
+                <HelpText>Only add skills or languages the worker really has.</HelpText>
+              )}
+            </Box>
+          )}
+        </Box>
+      </Box>
       <Box
         as="form"
         display="flex"
@@ -256,7 +330,11 @@ export const WhatIfPanel: React.FC<{ api: Api; report: RoutingReport }> = ({ api
             ))}
           </Box>
           <Box marginTop="space40">
-            <Button variant="primary" onClick={run} loading={state.kind === 'loading'}>
+            <Button
+              variant="primary"
+              onClick={() => void run(drafts)}
+              loading={state.kind === 'loading'}
+            >
               Try {drafts.length === 1 ? 'this change' : 'these changes'}
             </Button>
           </Box>

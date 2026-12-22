@@ -1,11 +1,12 @@
 import * as React from 'react';
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { suggest } from '../../serverless/src/suggest';
 import { whatIf } from '../../serverless/src/whatif';
 import { dataFor, workerSid } from '../../serverless/test/fixtures';
 import { ApiError, type Api } from '../src/api';
 import { WhatIfPanel } from '../src/components/WhatIfPanel';
 import type { WhatIfChanges } from '../src/types';
-import { differences, parseValue, showValue, toChanges } from '../src/whatif';
+import { differences, fixText, fixToDrafts, parseValue, showValue, toChanges } from '../src/whatif';
 import { fakeApi, renderWithTheme, reportFor } from './helpers';
 
 const pick = (label: string, value: string) =>
@@ -19,6 +20,14 @@ const real = (key: Parameters<typeof dataFor>[0]) =>
       data.workerChannels[w.sid] ??= { assigned: 0, configured: 1, available: true };
     });
     return whatIf(data, changes, new Date('2026-12-04T10:20:00Z'));
+  });
+const ideas = (key: Parameters<typeof dataFor>[0]) =>
+  jest.fn(async () => {
+    const data = dataFor(key);
+    data.workers.forEach((w) => {
+      data.workerChannels[w.sid] ??= { assigned: 0, configured: 1, available: true };
+    });
+    return suggest(data);
   });
 const show = (key: Parameters<typeof dataFor>[0], over: Partial<Api> = {}) => {
   const api = fakeApi({ whatIf: real(key), ...over });
@@ -102,6 +111,33 @@ describe('WhatIfPanel', () => {
     await waitFor(() => expect(screen.getByText('Slow down.')).toBeInTheDocument());
   });
 
+  it('suggests fixes, and tries one on click', async () => {
+    const api = show('noSkillMatch', { suggest: ideas('noSkillMatch') });
+    expect(api.suggest).not.toHaveBeenCalled();
+    press('Suggest fixes');
+    expect(await screen.findByText('ben: add "billing" to skills')).toBeInTheDocument();
+    expect(screen.getByText(/worker really has/)).toBeInTheDocument();
+    press('Try ben: add "billing" to skills');
+    const result = await screen.findByTestId('what-if-result');
+    expect(result).toHaveTextContent('With these changes the task could route.');
+    expect(api.whatIf).toHaveBeenCalledWith(expect.any(String), {
+      workers: { [workerSid('ben')]: { attributes: { skills: ['support', 'billing'] } } },
+    });
+  });
+
+  it('says when there is nothing to suggest, and shows errors', async () => {
+    const load = jest
+      .fn()
+      .mockRejectedValueOnce(new ApiError('Slow down.', 'rate_limited', 503))
+      .mockResolvedValueOnce({ generatedAt: '', fixes: [], note: 'Nothing would help.' });
+    show('noSkillMatch', { suggest: load });
+    press('Suggest fixes');
+    await screen.findByText('Slow down.');
+    press('Suggest fixes');
+    expect(await screen.findByText('Nothing would help.')).toBeInTheDocument();
+    expect(screen.queryByTestId('fixes')).not.toBeInTheDocument();
+  });
+
   it('is hidden for tasks that are not waiting', () => {
     const report = reportFor('noSkillMatch');
     report.task.assignmentStatus = 'assigned';
@@ -138,6 +174,24 @@ describe('values', () => {
       },
       task: { attributes: { x: null } },
     });
+  });
+  it('words a fix with several parts, and sends exactly that fix', () => {
+    const report = reportFor('noSkillMatch');
+    const fix = {
+      workerSid: workerSid('ben'),
+      workerName: 'ben',
+      change: {
+        attributes: { skills: ['support', 'billing'], level: 5 },
+        activitySid: 'WA_av',
+        channelAvailable: true,
+        capacity: 2,
+      },
+    };
+    const drafts = fixToDrafts(fix, report);
+    expect(fixText(drafts, 'ben')).toBe(
+      'ben: add "billing" to skills, and set level to 5, and go Available, and accept chat tasks, and raise chat capacity to 2',
+    );
+    expect(toChanges(drafts)).toEqual({ workers: { [fix.workerSid]: fix.change } });
   });
   it('finds no difference between equal reports', () =>
     expect(differences(reportFor('backlog'), reportFor('backlog'))).toEqual([]));

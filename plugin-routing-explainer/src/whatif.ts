@@ -1,4 +1,11 @@
-import type { JsonValue, RoutingReport, WhatIfChanges, WorkerCell, WorkerRow } from './types';
+import type {
+  JsonValue,
+  RoutingReport,
+  SuggestedFix,
+  WhatIfChanges,
+  WorkerCell,
+  WorkerRow,
+} from './types';
 
 /** One pretend change, as the panel lists it. */
 export interface Draft {
@@ -84,3 +91,38 @@ export function differences(before: RoutingReport, after: RoutingReport): Differ
     .filter((d) => JSON.stringify(d.before) !== JSON.stringify(d.after))
     .sort((a, b) => Number(b.after?.eligible ?? false) - Number(a.after?.eligible ?? false));
 }
+
+/** A suggested fix as the changes the panel lists, worded as something to do. */
+export function fixToDrafts(fix: SuggestedFix, report: RoutingReport): Draft[] {
+  const { change, workerSid: target, workerName: who } = fix;
+  const channel = report.task.channel;
+  const current = report.workers.find((w) => w.sid === target)?.attributes ?? {};
+  const drafts: Draft[] = [];
+  const add = (field: Draft['field'], value: JsonValue, label: string) =>
+    drafts.push({ target, field, value, label: `${who}: ${label}` });
+  for (const [name, value] of Object.entries(change.attributes ?? {})) {
+    const now = readAttribute(current, name);
+    const had = Array.isArray(now) ? now : [];
+    const extra = Array.isArray(value) ? value.filter((v) => !had.includes(v)) : [];
+    add(
+      `attr:${name}`,
+      value,
+      extra.length > 0 && extra.length + had.length === (value as JsonValue[]).length
+        ? `add ${extra.map((v) => JSON.stringify(v)).join(' and ')} to ${name}`
+        : `set ${name} to ${showValue(value)}`,
+    );
+  }
+  if (change.activitySid !== undefined) {
+    const name = report.activities.find((a) => a.sid === change.activitySid)?.friendlyName;
+    add('activity', change.activitySid, `go ${name ?? change.activitySid}`);
+  }
+  if (change.channelAvailable !== undefined)
+    add('channel', change.channelAvailable, `accept ${channel} tasks`);
+  if (change.capacity !== undefined)
+    add('capacity', change.capacity, `raise ${channel} capacity to ${change.capacity}`);
+  return drafts;
+}
+
+/** All of a fix in one line: `hal: go Available and raise chat capacity to 2`. */
+export const fixText = (drafts: Draft[], who: string): string =>
+  `${who}: ${drafts.map((d) => d.label.slice(who.length + 2)).join(', and ')}`;

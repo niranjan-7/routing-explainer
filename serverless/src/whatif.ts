@@ -62,7 +62,7 @@ export function parseChanges(text: string | undefined): WhatIfChanges {
 }
 
 /** A copy of the attributes with the named ones set (or removed, for null). */
-function withAttributes(
+export function withAttributes(
   attributes: Record<string, JsonValue>,
   changes: Record<string, JsonValue> = {},
 ): Record<string, JsonValue> {

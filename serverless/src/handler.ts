@@ -4,6 +4,7 @@ import { lint } from './lint';
 import { overview } from './overview';
 import { buildReport, ReportError } from './report';
 import { BadChanges, parseChanges, whatIf, whatIfCandidates } from './whatif';
+import { suggest, suggestCandidates } from './suggest';
 import { twilioWorkerLister } from './twilio-lister';
 import { buildTimeline, type RawEvent } from './timeline';
 import type {
@@ -12,6 +13,7 @@ import type {
   OverviewResponse,
   PendingTasksResponse,
   RoutingReport,
+  SuggestResponse,
   TimelineResponse,
   VerifyReport,
   WhatIfResponse,
@@ -143,6 +145,27 @@ export async function handleRoutingWhatIf(
     return { status: 200, body: whatIf(data, changes, deps.now?.()) };
   } catch (e) {
     return mapError(e, 'routing-whatif');
+  }
+}
+
+/** Small changes that would let a worker take the task. Suggests only: nothing is saved. */
+export async function handleRoutingSuggest(
+  event: Event,
+  deps: HandlerDeps,
+): Promise<HandlerResponse<SuggestResponse>> {
+  const denied = await authorize(event, deps);
+  if (denied) return denied;
+  try {
+    const data = await fetchRoutingData(
+      deps.client,
+      deps.workspaceSid,
+      event.taskSid as string,
+      10,
+      { candidates: suggestCandidates },
+    );
+    return { status: 200, body: suggest(data, deps.now?.()) };
+  } catch (e) {
+    return mapError(e, 'routing-suggest');
   }
 }
 

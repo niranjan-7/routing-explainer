@@ -23,6 +23,9 @@ npm ci
 npm run harness -w plugin-routing-explainer    # sample data, no Twilio account: http://localhost:5177
 ```
 
+To check a workflow file for mistakes without Flex or a Twilio account, on your computer or in GitHub
+Actions, see **[packages/check](packages/check/README.md)**.
+
 To use it in your Flex account, follow **[docs/SETUP.md](docs/SETUP.md)**.
 
 ## Architecture
@@ -39,6 +42,7 @@ flowchart LR
 
 | Path                        | What                                                                      |
 | --------------------------- | ------------------------------------------------------------------------- |
+| `packages/check`            | The workflow check as a command and a GitHub Action                       |
 | `packages/expr`             | Pure TS TaskRouter expression engine with traces and failure explanations |
 | `scripts/`                  | `seed-demo.ts`: builds a demo workspace with ten stuck-task scenarios     |
 | `serverless/`               | Twilio Functions: read TaskRouter and do the reasoning                    |

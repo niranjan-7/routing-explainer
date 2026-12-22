@@ -130,13 +130,14 @@ export function lint(data: LintData, now: Date = new Date()): LintReport {
     } catch {
       routing = undefined;
     }
-    if (!routing || typeof routing !== 'object') {
+    if (!wellFormed(routing)) {
       findings.push({
         ...top,
         rule: 'invalid_config',
         severity: 'error',
         certainty: 'certain',
-        message: 'The configuration is not valid JSON with a "task_routing" section.',
+        message:
+          'The configuration is not valid JSON with a "task_routing" section holding a list of filters.',
         hint: null,
       });
       return;
@@ -256,7 +257,7 @@ export function lint(data: LintData, now: Date = new Date()): LintReport {
       const location = where === 'Default filter' ? where : `${where}, step ${i + 1}`;
       const at = { workflow, location, expression: s.expression ?? null };
       const queue = queues.get(s.queueSid);
-      if (!queue) {
+      if (!queue && !(s.queueSid && data.unknown?.queues)) {
         findings.push({
           ...at,
           rule: 'unknown_queue',
@@ -345,7 +346,7 @@ export function lint(data: LintData, now: Date = new Date()): LintReport {
       if (head === 'workers' && path.length === 2) {
         if (variable === 'available' || variable === 'unavailable') continue;
         if (/^WA[0-9a-fA-F]{32}$/.test(String(variable))) {
-          if (data.activities.some((a) => a.sid === variable)) continue;
+          if (data.unknown?.activities || data.activities.some((a) => a.sid === variable)) continue;
           findings.push({
             ...at,
             rule: 'unknown_activity',
@@ -367,6 +368,19 @@ export function lint(data: LintData, now: Date = new Date()): LintReport {
       });
     }
   }
+}
+
+/** Hand-written files can hold anything; everything after this check relies on the shape. */
+function wellFormed(r: unknown): r is NonNullable<RawConfig['task_routing']> {
+  const isObject = (v: unknown): v is Record<string, unknown> =>
+    v !== null && typeof v === 'object' && !Array.isArray(v);
+  const listOf = (v: unknown, each: (x: unknown) => boolean): boolean =>
+    v === undefined || (Array.isArray(v) && v.every(each));
+  return (
+    isObject(r) &&
+    (r.default_filter === undefined || isObject(r.default_filter)) &&
+    listOf(r.filters, (f) => isObject(f) && listOf(f.targets, isObject))
+  );
 }
 
 const noExit = (s: Step): boolean => !s.timeout && !s.skip_if;

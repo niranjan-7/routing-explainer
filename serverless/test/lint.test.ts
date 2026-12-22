@@ -137,6 +137,20 @@ describe('lint', () => {
     expect(r.findings).toEqual([]);
   });
 
+  it('does not call queues or activities missing when their lists were not available', () => {
+    const filters = [
+      filter('amount > 5', [
+        { queue: 'WQ_x', timeout: 5, skip_if: `workers.WA${'b'.repeat(32)} == 0` },
+      ]),
+    ];
+    const none = { queues: [], activities: [], workers: [], taskAttributes: [] };
+    const unknown = { queues: true, activities: true };
+    expect(rules(lintFilters(filters, none))).toContain('unknown_queue');
+    expect(rules(lintFilters(filters, { ...none, unknown }))).toEqual([]);
+    const noQueue = [filter('amount > 5', [{ timeout: 5 }])];
+    expect(rules(lintFilters(noQueue, { ...none, unknown }))).toEqual(['unknown_queue']);
+  });
+
   it('checks skip rules', () => {
     const other = 'WA' + 'b'.repeat(32);
     const skip = (skip_if: string) =>
@@ -165,7 +179,9 @@ describe('lint', () => {
       'unprefixed_attribute',
     ]);
     expect(rules(lint(workspace({ filters: [] })))).toEqual(['missing_default_filter']);
-    for (const configuration of ['{oops', '{}', 'null']) {
+    const odd = ['[]', '{"filters":{}}', '{"filters":[1]}', '{"filters":[{"targets":{}}]}'];
+    const shapes = odd.map((r) => `{"task_routing":${r}}`);
+    for (const configuration of ['{oops', '{}', 'null', ...shapes]) {
       const w = [{ sid: 'WW1', friendlyName: 'Main', configuration }];
       expect(rules(lint(workspace({}, { workflows: w })))).toEqual(['invalid_config']);
     }

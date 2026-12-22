@@ -25,3 +25,18 @@ jobs:
       # The Flex build is the easiest part to break without noticing.
       - run: npm run build -w serverless
       - run: npm run build -w plugin-routing-explainer
+      # The Action runs this committed file, so it must match the source.
+      - run: npm run build -w packages/check && git diff --exit-code packages/check/bin
+      - name: Try the Action on a good workflow
+        uses: ./
+        with:
+          files: packages/check/examples/good*.json
+          strict: true
+      - name: Try the Action on a broken workflow
+        id: broken
+        continue-on-error: true
+        uses: ./
+        with:
+          files: packages/check/examples/broken.json
+      - if: steps.broken.outcome != 'failure'
+        run: echo "The broken example should have failed" && exit 1

@@ -19,12 +19,13 @@ npm run harness -w plugin-routing-explainer    # the UI with sample data, no Twi
 npm run lint && npm run format:check && npm run typecheck && npm test
 ```
 
-| Folder                      | What is in it                                              |
-| --------------------------- | ---------------------------------------------------------- |
-| `packages/expr`             | The expression language. Pure TypeScript, no Twilio        |
-| `serverless/src`            | The reasoning, in pure functions, and the TaskRouter reads |
-| `plugin-routing-explainer/` | The Flex UI                                                |
-| `scripts/`                  | Demo tasks and checks against a real development account   |
+| Folder                      | What is in it                                                                                                                     |
+| --------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| `packages/expr`             | The expression language. Pure TypeScript, no Twilio                                                                               |
+| `packages/check`            | The workflow check for the command line. After changing it or the linter, run `npm run build -w packages/check` and commit `bin/` |
+| `serverless/src`            | The reasoning, in pure functions, and the TaskRouter reads                                                                        |
+| `plugin-routing-explainer/` | The Flex UI                                                                                                                       |
+| `scripts/`                  | Demo tasks and checks against a real development account                                                                          |
 
 - **TaskRouter is right, not the docs.** Where they differ, follow what TaskRouter does and say in a
   comment when and how that was seen. Link the docs page for anything taken from it.

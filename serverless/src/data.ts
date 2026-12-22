@@ -9,6 +9,8 @@ export interface LintData extends Workspace {
   workflows: { sid: string; friendlyName: string; configuration: string }[];
   /** Attributes of a sample of current tasks. */
   taskAttributes: Record<string, JsonValue>[];
+  /** Set to true if the list was not available, so that nothing is reported as missing from it. */
+  unknown?: { queues?: boolean; activities?: boolean };
 }
 
 type Channel = { assigned: number; configured: number; available: boolean };

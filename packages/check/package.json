@@ -1,0 +1,25 @@
+{
+  "name": "@routing-explainer/check",
+  "version": "0.1.0",
+  "private": true,
+  "license": "MIT",
+  "description": "Finds mistakes in Twilio TaskRouter workflow files, without a Twilio account",
+  "bin": {
+    "routing-check": "bin/routing-check.js"
+  },
+  "files": [
+    "bin"
+  ],
+  "engines": {
+    "node": ">=18"
+  },
+  "scripts": {
+    "build": "esbuild src/main.ts --bundle --platform=node --target=node18 --outfile=bin/routing-check.js",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "jest"
+  },
+  "devDependencies": {
+    "@routing-explainer/expr": "*",
+    "esbuild": "^0.24.0"
+  }
+}

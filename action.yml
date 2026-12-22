@@ -1,0 +1,36 @@
+name: TaskRouter workflow check
+description: Finds mistakes in Twilio TaskRouter workflow files. Needs no Twilio account.
+branding:
+  icon: git-branch
+  color: blue
+inputs:
+  files:
+    description: Workflow files, one per line. Patterns such as workflows/*.json work.
+    required: true
+  queues:
+    description: File with the task queues, to also check that queues exist and fit their steps
+    default: ''
+  workers:
+    description: File with the workers, to also find rules nobody matches. Don't commit real names.
+    default: ''
+  strict:
+    description: Set to true to fail on warnings too
+    default: 'false'
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      # Inputs go through the environment, so that they are never run as commands.
+      env:
+        FILES: ${{ inputs.files }}
+        QUEUES: ${{ inputs.queues }}
+        WORKERS: ${{ inputs.workers }}
+        STRICT: ${{ inputs.strict }}
+      run: |
+        args=()
+        if [ -n "$QUEUES" ]; then args+=(--queues "$QUEUES"); fi
+        if [ -n "$WORKERS" ]; then args+=(--workers "$WORKERS"); fi
+        if [ "$STRICT" = "true" ]; then args+=(--strict); fi
+        IFS=$'\n'
+        files=($FILES) # split on lines and expand patterns
+        node "$GITHUB_ACTION_PATH/packages/check/bin/routing-check.js" "${args[@]}" -- "${files[@]}"

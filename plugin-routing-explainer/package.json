@@ -1,6 +1,6 @@
 {
   "name": "plugin-routing-explainer",
-  "version": "0.0.4",
+  "version": "0.0.5",
   "private": true,
   "description": "Flex supervisor plugin: why isn't this task routing?",
   "scripts": {

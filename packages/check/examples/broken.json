@@ -1,0 +1,24 @@
+{
+  "task_routing": {
+    "filters": [
+      {
+        "filter_friendly_name": "Billing",
+        "expression": "topic == ‘billing’",
+        "targets": [{ "queue": "WQ00000000000000000000000000000001", "timeout": 60 }]
+      },
+      {
+        "filter_friendly_name": "Support",
+        "expression": "topic == \"support\"",
+        "targets": [
+          { "queue": "WQ00000000000000000000000000000002" },
+          { "queue": "WQ00000000000000000000000000000001", "expression": "worker.level >= 2" }
+        ]
+      },
+      {
+        "filter_friendly_name": "Urgent support",
+        "expression": "topic == \"support\" AND urgent == true",
+        "targets": [{ "queue": "WQ00000000000000000000000000000002", "priority": 10 }]
+      }
+    ]
+  }
+}

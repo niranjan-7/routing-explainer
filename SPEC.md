@@ -233,6 +233,7 @@ existing one instead, with the owner's OK. Every item is then prefixed
 | M11 | Suggested fix: small changes that would make the task route, tried through "what if" | Every suggestion makes the worker eligible when re-checked |
 | M12 | Finished tasks, rebuilt from TaskRouter Events | Clearly separates recorded facts from guesses |
 | M7 | Last: open-source release and report download (Markdown, JSON, HTML) | History audited, licence added, repo ready to publish |
+| M13 | Workflow check for the command line and GitHub Actions | Finds planted mistakes from a file alone, and passes a good workflow |
 
 ## 7. Engineering rules
 

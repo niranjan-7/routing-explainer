@@ -1,4 +1,4 @@
-import { formatDuration, formatMoment, reasonText, STATUS_LABEL } from './format';
+import { bothRules, formatDuration, formatMoment, reasonText, STATUS_LABEL } from './format';
 import type { HistoryResponse, RoutingReport } from './types';
 
 export type Format = 'md' | 'json' | 'html';
@@ -109,7 +109,9 @@ function reportDoc(r: RoutingReport): Doc {
             ? 'Used if the one before is skipped'
             : f.matched
               ? 'Matches'
-              : 'No match',
+              : f.kind === 'default'
+                ? 'Not needed'
+                : 'No match',
         f.expression ? { code: f.expression } : '',
         f.parseError ?? f.failingClauses.join('; '),
       ]),
@@ -197,7 +199,7 @@ function historyDoc(x: HistoryResponse): Doc {
         s.queueName ?? 'unknown',
         s.filterExpression ? { code: s.filterExpression } : '',
         s.queueExpression || s.targetExpression
-          ? { code: [s.queueExpression, s.targetExpression].filter(Boolean).join(' AND ') }
+          ? { code: bothRules(s.queueExpression, s.targetExpression) }
           : '',
       ]),
     },

@@ -40,6 +40,11 @@ export const OUTCOME_LABEL: Record<VerifyOutcome, string> = {
   we_reject: 'We reject it, TaskRouter accepts it',
 };
 
+/** Both rules a worker must match, in brackets so that an OR inside one keeps its meaning. */
+export function bothRules(queue: string | null, step: string | null): string {
+  return queue && step ? `(${queue}) AND (${step})` : (queue ?? step ?? '');
+}
+
 /** `2026-12-21 23:22:16 UTC`, the same clock the timeline uses. */
 export function formatMoment(iso: string): string {
   return `${iso.slice(0, 10)} ${iso.slice(11, 19)} UTC`;

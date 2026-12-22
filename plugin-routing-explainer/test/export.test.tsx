@@ -56,6 +56,18 @@ describe('makeDownload', () => {
     }
   });
 
+  it('does not call an unused default filter a failed match', () => {
+    const data = reportFor('noSkillMatch');
+    const { content } = makeDownload({ kind: 'report', data }, 'md', true);
+    expect(content).toContain('| Default filter | Not needed |');
+    expect(content).toContain('| Language | No match |');
+  });
+
+  it('keeps the queue rule and the step rule apart', () => {
+    const { content } = makeDownload(history(), 'md', false);
+    expect(content).toContain('`(skills HAS "support") AND (task.lang IN worker.langs)`');
+  });
+
   it('writes valid JSON that says what it is', () => {
     const json = JSON.parse(makeDownload(report(), 'json', true).content) as object;
     expect(json).toMatchObject({ kind: 'report', namesHidden: true, currentTargetIndex: 0 });

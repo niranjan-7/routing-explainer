@@ -8,7 +8,7 @@ import { Heading } from '@twilio-paste/core/heading';
 import { Stack } from '@twilio-paste/core/stack';
 import { Table, TBody, Td, Th, THead, Tr } from '@twilio-paste/core/table';
 import { Text } from '@twilio-paste/core/text';
-import { formatDuration, formatMoment } from '../format';
+import { bothRules, formatDuration, formatMoment } from '../format';
 import type { Evidence, HistoryResponse, HistoryWorker, OfferResult } from '../types';
 import { Code } from './Code';
 
@@ -113,12 +113,7 @@ export const History: React.FC<{ history: HistoryResponse }> = ({ history: h }) 
                     <Text as="p" fontSize="fontSize20">
                       Workers had to match
                     </Text>
-                    <Code>
-                      {[s.queueExpression, s.targetExpression]
-                        .filter(Boolean)
-                        .map((e, _i, l) => (l.length > 1 ? `(${e})` : e))
-                        .join(' AND ')}
-                    </Code>
+                    <Code>{bothRules(s.queueExpression, s.targetExpression)}</Code>
                   </Box>
                 )}
               </Card>

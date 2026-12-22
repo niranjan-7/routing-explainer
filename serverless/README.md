@@ -89,15 +89,29 @@ learn which task attributes exist; only attribute names and suggested spellings 
 | Unreadable expressions, unprefixed attributes, likely misspellings         | possible                  |
 
 `src/logic.ts` does the reasoning. It stays silent when it can't be sure, so a clean result does not
-prove a workflow is right. A covered filter is only reported if the earlier one has a step with no way
-out, because a task that times out of a filter goes on to the next one that matches
-(https://www.twilio.com/docs/taskrouter/workflow-configuration).
+prove a workflow is right. A covered filter is not reported if the last step of the earlier one has a
+`skip_if`, the only way on to a later filter (see below).
+
+## `/routing-whatif` (M9)
+
+`POST { Token, taskSid, changes }` returns the report twice, as `{ before, after, notes }`: from one
+reading of TaskRouter, without and with pretend `changes` (JSON text, `WhatIfChanges` in
+`src/types.ts`): a worker's attributes, activity, or capacity and availability on the task's channel,
+and the task's attributes. Nothing is written to TaskRouter. Same auth. With changed task attributes
+the task is treated as if it entered the workflow now. It shows who could take the task, not whom
+TaskRouter would pick. `npm run check:whatif -w scripts` compares predictions with a real change to a
+demo worker, then puts the worker back.
 
 ## How the current step is chosen
 
 1. Walk the matching filter's targets, adding each `timeout`; the task's age picks the step.
 2. A step whose `skip_if` is true AND that has no immediately eligible worker is skipped.
-3. TaskRouter's own queue for the task wins if it disagrees, with a warning in the report.
+   If that was the last step of its filter, the task goes on to the next matching filter, and
+   finally to the default filter.
+3. If the last step of a filter times out, TaskRouter cancels the task. The docs
+   (https://www.twilio.com/docs/taskrouter/workflow-configuration) say it moves to the next matching
+   filter; live TaskRouter does not (tested 2026-12-22 with adjacent filters that both match).
+4. TaskRouter's own queue for the task wins if it disagrees, with a warning in the report.
 
 ## Unverified (needs a live run)
 

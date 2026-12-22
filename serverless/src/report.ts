@@ -57,6 +57,11 @@ export const workerContext = (w: RoutingData['workers'][number]): Record<string,
 });
 
 export interface Step {
+  /** The filter this step belongs to; null for the default filter. */
+  filterIndex: number | null;
+  filterName: string | null;
+  /** Last step of its filter: a timeout here cancels the task, only a skip goes further. */
+  last: boolean;
   queueSid: string;
   queueName: string;
   queueTargetWorkers: string;
@@ -115,6 +120,7 @@ export function analyse(data: RoutingData): Analysis {
       expression,
       matched,
       winner: false,
+      fallback: false,
       failingClauses,
       parseError,
     });
@@ -127,30 +133,46 @@ export function analyse(data: RoutingData): Analysis {
     expression: null,
     matched: winner === null,
     winner: false,
+    fallback: false,
     failingClauses: [],
     parseError: null,
   });
   const winnerEntry = winner === null ? filterTrace[filterTrace.length - 1] : filterTrace[winner];
   if (winnerEntry) winnerEntry.winner = true;
 
-  // --- Targets of the winning filter. Later targets inherit the previous queue. ---
-  const rawTargets: RawTarget[] =
-    winner === null
-      ? hasDefault
-        ? [routing.default_filter as RawTarget]
-        : []
-      : ((routing.filters ?? [])[winner]?.targets ?? []);
-  if (rawTargets.length === 0) warnings.push('The matching filter has no targets.');
+  // --- The steps the task can go through. Starts with the winning filter. OBSERVED on live
+  // TaskRouter on 2026-12-22: if the LAST step of a filter is skipped, the task goes on to the next
+  // filter that matches, and finally to the default filter. If the last step times out the task is
+  // canceled, although the docs say a timeout moves it to the next matching filter too:
+  // https://www.twilio.com/docs/taskrouter/workflow-configuration ("Evaluation")
+  const chain: { index: number | null; targets: RawTarget[] }[] = [];
+  const canFallThrough = (): boolean =>
+    chain.length === 0 || Boolean(chain[chain.length - 1]?.targets.at(-1)?.skip_if);
+  filterTrace.forEach((f, i) => {
+    if (f.kind !== 'filter' || !f.matched || !canFallThrough()) return;
+    f.fallback = chain.length > 0;
+    chain.push({ index: i, targets: (routing.filters ?? [])[i]?.targets ?? [] });
+  });
+  if (hasDefault && canFallThrough()) {
+    (filterTrace[filterTrace.length - 1] as FilterTraceEntry).fallback = chain.length > 0;
+    chain.push({ index: null, targets: [routing.default_filter as RawTarget] });
+  }
+  if (!chain[0]?.targets.length) warnings.push('The matching filter has no targets.');
   const queuesBySid = new Map(data.queues.map((q) => [q.sid, q]));
   const steps: Step[] = [];
   let inherited = '';
-  for (const t of rawTargets) {
-    const queueSid = t.queue ?? inherited;
+  for (const { t, i, index, targets } of chain.flatMap((c) =>
+    c.targets.map((t, i) => ({ ...c, t, i })),
+  )) {
+    const queueSid = t.queue ?? (i > 0 ? inherited : ''); // inherited within a filter only
     inherited = queueSid;
     const q = queuesBySid.get(queueSid);
     if (!q)
       warnings.push(`Queue ${queueSid || '(none)'} referenced by the workflow was not found.`);
     steps.push({
+      filterIndex: index,
+      filterName: index === null ? null : (filterTrace[index]?.friendlyName ?? null),
+      last: i === targets.length - 1,
       queueSid,
       queueName: q?.friendlyName ?? queueSid,
       queueTargetWorkers: q?.targetWorkers ?? '',
@@ -303,15 +325,19 @@ export function buildReport(data: RoutingData, now: Date = new Date()): RoutingR
   const end: (number | null)[] = [];
   let t = 0;
   let current: number | null = null;
+  let canceledAt: number | null = null; // the last step of its filter that timed out
   steps.forEach((s, i) => {
     start.push(t);
-    if (skipped[i] && current === null) {
+    if (skipped[i] && current === null && canceledAt === null) {
       end.push(t);
       return;
     }
     const e = s.timeout === null ? null : t + s.timeout;
     end.push(e);
-    if (current === null && (e === null || data.task.ageSeconds < e)) current = i;
+    if (current === null && canceledAt === null) {
+      if (e === null || data.task.ageSeconds < e) current = i;
+      else if (s.last) canceledAt = i;
+    }
     if (e !== null) t = e;
   });
   const actualQueue = data.task.queueSid;
@@ -330,7 +356,7 @@ export function buildReport(data: RoutingData, now: Date = new Date()): RoutingR
         current = idx;
       } else {
         warnings.push(
-          `TaskRouter reports the task in queue ${data.task.queueName ?? actualQueue}, which is not a target of the matching filter. The workflow may have changed since the task was created.`,
+          `TaskRouter reports the task in queue ${data.task.queueName ?? actualQueue}, which is not a step of a matching filter. The workflow may have changed since the task was created.`,
         );
       }
     }
@@ -344,11 +370,15 @@ export function buildReport(data: RoutingData, now: Date = new Date()): RoutingR
   const statusOf = (i: number): TargetStatus => {
     if (cur !== null && i === cur) return 'current';
     if (cur !== null && i > cur) return 'upcoming';
+    if (cur === null && canceledAt !== null && i > canceledAt) return 'upcoming';
     return skipped[i] ? 'skipped' : 'passed';
   };
 
   const targetTrace: TargetTraceEntry[] = steps.map((s, i) => ({
     index: i,
+    filterIndex: s.filterIndex,
+    filterName: s.filterName,
+    lastOfFilter: s.last,
     queueSid: s.queueSid,
     queueName: s.queueName,
     queueTargetWorkers: s.queueTargetWorkers,
@@ -423,6 +453,7 @@ export function buildReport(data: RoutingData, now: Date = new Date()): RoutingR
 
   // --- Worker rows with only the referenced attributes ---
   const refs = referencedPaths(data, a);
+  const names = (paths: Path[]) => [...new Set(paths.map(attributeName).filter(Boolean))].sort();
   const workers: WorkerRow[] = data.workers.map((w, wi) => ({
     sid: w.sid,
     friendlyName: w.friendlyName,
@@ -448,6 +479,8 @@ export function buildReport(data: RoutingData, now: Date = new Date()): RoutingR
     targetTrace,
     currentTargetIndex: cur,
     workers,
+    activities: data.activities,
+    attributeNames: { worker: names(refs.worker), task: names(refs.task) },
     queues,
     verdict: buildVerdict(data, targetTrace, workers, queues, cur),
     warnings,
@@ -589,6 +622,12 @@ function referencedPaths(data: RoutingData, a: Analysis): { worker: Path[]; task
     add(s.targetExpression, 'strict');
   }
   return { worker, task };
+}
+
+/** `contact.region` for a path, cut at the first array index. */
+function attributeName(path: Path): string {
+  const end = path.findIndex((s) => typeof s === 'number');
+  return (end < 0 ? path : path.slice(0, end)).join('.');
 }
 
 /** Copies only the given paths (cut at the first array index) out of an attribute object. */

@@ -2,6 +2,7 @@ import type { Twilio } from 'twilio';
 import { fetchLintData, fetchRoutingData } from './fetch';
 import { lint } from './lint';
 import { buildReport, ReportError } from './report';
+import { BadChanges, parseChanges, whatIf, whatIfCandidates } from './whatif';
 import { twilioWorkerLister } from './twilio-lister';
 import { buildTimeline, type RawEvent } from './timeline';
 import type {
@@ -11,6 +12,7 @@ import type {
   RoutingReport,
   TimelineResponse,
   VerifyReport,
+  WhatIfResponse,
 } from './types';
 import { verifyTask, type WorkerLister } from './verify';
 
@@ -38,6 +40,7 @@ export interface Event {
   Token?: string;
   taskSid?: string;
   probes?: string;
+  changes?: string;
 }
 
 const TASK_SID = /^WT[0-9a-fA-F]{32}$/;
@@ -84,6 +87,7 @@ async function authorize(
 }
 
 function mapError(e: unknown, fn: string): HandlerResponse<never> {
+  if (e instanceof BadChanges) return fail(400, 'bad_changes', e.message);
   if (e instanceof ReportError) return fail(422, 'cannot_explain', e.message);
   if ((e as { status?: number }).status === 429) {
     return fail(
@@ -115,6 +119,28 @@ export async function handleRoutingReport(
     return { status: 200, body: buildReport(data, deps.now?.()) };
   } catch (e) {
     return mapError(e, 'routing-report');
+  }
+}
+
+/** The report with pretend changes, next to the real one. Read-only: nothing is saved. */
+export async function handleRoutingWhatIf(
+  event: Event,
+  deps: HandlerDeps,
+): Promise<HandlerResponse<WhatIfResponse>> {
+  const denied = await authorize(event, deps);
+  if (denied) return denied;
+  try {
+    const changes = parseChanges(event.changes);
+    const data = await fetchRoutingData(
+      deps.client,
+      deps.workspaceSid,
+      event.taskSid as string,
+      10,
+      { candidates: (d) => whatIfCandidates(d, changes) },
+    );
+    return { status: 200, body: whatIf(data, changes, deps.now?.()) };
+  } catch (e) {
+    return mapError(e, 'routing-whatif');
   }
 }
 

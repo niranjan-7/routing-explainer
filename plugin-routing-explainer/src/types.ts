@@ -18,6 +18,9 @@ export type {
   VerifyCheck,
   VerifyOutcome,
   VerifyReport,
+  WhatIfChanges,
+  WhatIfResponse,
   WorkerCell,
+  WorkerChange,
   WorkerRow,
 } from '../../serverless/src/types';

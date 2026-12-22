@@ -5,6 +5,9 @@
 import * as React from 'react';
 import { render } from 'react-dom';
 import { Theme } from '@twilio-paste/core/theme';
+import type { ScenarioKey } from '../../scripts/lib/demo-plan';
+import { whatIf } from '../../serverless/src/whatif';
+import { dataFor } from '../../serverless/test/fixtures';
 import type { Api } from '../src/api';
 import { selectTask } from '../src/selection';
 import { ExplainerView } from '../src/views/ExplainerView';
@@ -59,6 +62,13 @@ const api: Api = {
     };
   },
   lint: async () => (await fetch('lint.json')).json() as Promise<LintReport>,
+  whatIf: async (sid, changes) => {
+    const data = dataFor(sid.replace('WT_', '') as ScenarioKey);
+    // The Function would look these up; here everyone not in the fixture has room for one task.
+    for (const w of data.workers)
+      data.workerChannels[w.sid] ??= { assigned: 0, configured: 1, available: true };
+    return whatIf(data, changes);
+  },
   verify: async () => {
     throw new Error('Verify needs a live TaskRouter workspace; not available in the harness.');
   },

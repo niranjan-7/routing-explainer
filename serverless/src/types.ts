@@ -38,6 +38,8 @@ export interface FilterTraceEntry {
   matched: boolean;
   /** This is the filter TaskRouter uses: the first match, or the default filter. */
   winner: boolean;
+  /** Matches too, and is used if the last step of the filter before it is skipped. */
+  fallback: boolean;
   /** Smallest failing clauses, with actual values, when `matched` is false. */
   failingClauses: string[];
   parseError: string | null;
@@ -47,6 +49,11 @@ export type TargetStatus = 'current' | 'passed' | 'skipped' | 'upcoming';
 
 export interface TargetTraceEntry {
   index: number;
+  /** The filter this step belongs to; null for the default filter. */
+  filterIndex: number | null;
+  filterName: string | null;
+  /** A timeout here cancels the task: only skip_if leads to another filter. */
+  lastOfFilter: boolean;
   queueSid: string;
   queueName: string;
   queueTargetWorkers: string;
@@ -102,6 +109,9 @@ export interface RoutingReport {
   targetTrace: TargetTraceEntry[];
   currentTargetIndex: number | null;
   workers: WorkerRow[];
+  /** For the "what if" panel: what can be changed. */
+  activities: { sid: string; friendlyName: string; available: boolean }[];
+  attributeNames: { worker: string[]; task: string[] };
   queues: QueueFinding[];
   verdict: Verdict;
   warnings: string[];
@@ -252,4 +262,34 @@ export interface LintReport {
   taskSampleCount: number;
   /** Most serious first. */
   findings: LintFinding[];
+}
+
+// ---------------------------------------------------------------------------------------------
+// /routing-whatif: the same report with pretend changes. Nothing is ever written to TaskRouter.
+
+export interface WorkerChange {
+  /** By attribute name (`skills`, `contact.region`); null removes the attribute. */
+  attributes?: Record<string, JsonValue>;
+  activitySid?: string;
+  /** Capacity on the task's channel. */
+  capacity?: number;
+  /** Whether the worker accepts the task's channel at all. */
+  channelAvailable?: boolean;
+}
+
+export interface WhatIfChanges {
+  workers?: Record<string, WorkerChange>;
+  task?: { attributes: Record<string, JsonValue> };
+}
+
+export interface WhatIfRequest extends RoutingReportRequest {
+  /** WhatIfChanges as JSON text. */
+  changes: string;
+}
+
+export interface WhatIfResponse {
+  /** Both reports come from the same reading of TaskRouter, so every difference is the change. */
+  before: RoutingReport;
+  after: RoutingReport;
+  notes: string[];
 }

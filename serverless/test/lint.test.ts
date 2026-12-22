@@ -47,13 +47,19 @@ describe('lint', () => {
 
   describe('filters covered by an earlier one', () => {
     const narrow = filter('department == "support" AND amount > 5');
-    it('are never reached if the earlier one has a step with no way out', () => {
+    it('are never reached if nothing leads out of the earlier one', () => {
       const r = lintFilters([filter('department == "support"', [{ queue: q }]), narrow]);
       expect(rules(r)).toEqual(['filter_never_reached']);
       expect(r.findings[0]!.message).toContain('department =');
     });
-    it('are fine if tasks time out of the earlier one', () => {
-      expect(rules(lintFilters([filter('department == "support"'), narrow]))).toEqual([]);
+    it('are never reached through a timeout: TaskRouter cancels the task (seen live)', () => {
+      const r = lintFilters([filter('department == "support"'), narrow]);
+      expect(rules(r)).toEqual(['filter_never_reached']);
+    });
+    it('are fine if the last step of the earlier one can be skipped', () => {
+      const skippable = [{ queue: q, timeout: 60, skip_if: '1 == 1' }];
+      const r = lintFilters([filter('department == "support"', skippable), narrow]);
+      expect(rules(r)).toEqual([]);
     });
     it('are found when two earlier filters cover it together', () => {
       const r = lintFilters([
@@ -146,8 +152,8 @@ describe('lint', () => {
     const r = lintFilters([
       filter('department =='),
       filter('amount > 5', []),
-      filter('amount > 6', [{ queue: 'WQ_gone', timeout: 5 }]),
-      filter('amount > 7', [{ queue: q, expression: 'level > 2', timeout: 5 }]),
+      filter('amount == 6', [{ queue: 'WQ_gone', timeout: 5 }]),
+      filter('amount == 7', [{ queue: q, expression: 'level > 2', timeout: 5 }]),
       { targets: [{ timeout: 5 }] },
     ]);
     expect(rules(r).sort()).toEqual([

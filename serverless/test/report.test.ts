@@ -213,7 +213,7 @@ describe('current step and actual queue', () => {
 
   it('warns when the actual queue is not a target of the matching filter', () => {
     const r = report('noSkillMatch', { queue: 'vip' });
-    expect(r.warnings.join(' ')).toMatch(/not a target of the matching filter/);
+    expect(r.warnings.join(' ')).toMatch(/not a step of a matching filter/);
   });
 
   it('reports no active step when the task outlived every timeout', () => {
@@ -227,6 +227,71 @@ describe('current step and actual queue', () => {
   it('explains non-pending tasks instead of pretending they are stuck', () => {
     const r = report('chatCapacityFull', { status: 'assigned', queue: null });
     expect(r.verdict.summary).toMatch(/^This task is assigned; nothing is waiting/);
+  });
+});
+
+describe('falling through to later filters (observed on live TaskRouter)', () => {
+  type Target = { queue: string; timeout?: number; skip_if?: string };
+  /** Two filters that both match, then a default; the task has nobody to take it. */
+  const run = (first: Target[], ageSeconds: number, second = 'required_skill == "billing"') => {
+    const data = dataFor('noSkillMatch', { ageSeconds, queue: null });
+    data.workflow.configuration = {
+      task_routing: {
+        filters: [
+          { filter_friendly_name: 'One', expression: '1 == 1', targets: first },
+          {
+            filter_friendly_name: 'Two',
+            expression: second,
+            targets: [{ queue: 'TQ_billing', skip_if: 'workers.available > 99' }],
+          },
+        ],
+        default_filter: { queue: 'TQ_general' },
+      },
+    };
+    const r = buildReport(data);
+    return { r, at: r.currentTargetIndex === null ? null : r.targetTrace[r.currentTargetIndex] };
+  };
+  const SKIP = '1 == 1';
+
+  it('goes to the next matching filter when the last step is skipped', () => {
+    const { r, at } = run([{ queue: 'TQ_billing', timeout: 100, skip_if: SKIP }], 10);
+    expect(at).toMatchObject({ filterName: 'Two', status: 'current' });
+    expect(r.targetTrace[0]!.status).toBe('skipped');
+    expect(r.filterTrace.map((f) => [f.winner, f.fallback])).toEqual([
+      [true, false],
+      [false, true],
+      [false, true],
+    ]);
+  });
+
+  it('goes to the default filter when no other filter matches', () => {
+    const { at } = run([{ queue: 'TQ_billing', skip_if: SKIP }], 10, 'language == "xx"');
+    expect(at).toMatchObject({ filterIndex: null, queueName: 'General' });
+  });
+
+  it('is canceled when the last step times out, even if a later filter matches', () => {
+    const { r, at } = run([{ queue: 'TQ_billing', timeout: 100 }], 200);
+    expect(at).toBeNull();
+    expect(r.targetTrace).toHaveLength(1);
+    const skippable = run(
+      [{ queue: 'TQ_billing', timeout: 100, skip_if: 'workers.available > 99' }],
+      200,
+    );
+    expect(skippable.at).toBeNull();
+    expect(skippable.r.targetTrace.map((t) => t.status)).toEqual([
+      'passed',
+      'upcoming',
+      'upcoming',
+    ]);
+  });
+
+  it('still reaches it when an earlier step timed out and the last one is skipped', () => {
+    const steps = [
+      { queue: 'TQ_billing', timeout: 100 },
+      { queue: 'TQ_billing', timeout: 100, skip_if: SKIP },
+    ];
+    expect(run(steps, 50).at).toMatchObject({ index: 0 });
+    expect(run(steps, 150).at).toMatchObject({ filterName: 'Two', startsAtSeconds: 100 });
   });
 });
 

@@ -24,6 +24,7 @@ export const TargetTrace: React.FC<{ targets: TargetTraceEntry[]; queues: QueueF
   if (targets.length === 0) {
     return <Text as="p">The matching filter has no routing steps.</Text>;
   }
+  const severalFilters = targets.some((t) => t.filterIndex !== targets[0]?.filterIndex);
   return (
     <Box>
       <Heading as="h3" variant="heading40">
@@ -37,6 +38,8 @@ export const TargetTrace: React.FC<{ targets: TargetTraceEntry[]; queues: QueueF
               <Box display="flex" alignItems="center" columnGap="space30" flexWrap="wrap">
                 <Text as="span" fontWeight="fontWeightSemibold">
                   Step {t.index + 1}: queue {t.queueName}
+                  {severalFilters &&
+                    ` (${t.filterIndex === null ? 'default filter' : `filter ${t.filterIndex + 1}: ${t.filterName ?? 'unnamed'}`})`}
                 </Text>
                 <Badge as="span" variant={VARIANT[t.status]}>
                   {STATUS_LABEL[t.status]}
@@ -59,8 +62,8 @@ export const TargetTrace: React.FC<{ targets: TargetTraceEntry[]; queues: QueueF
                 )}
                 <Text as="span" fontSize="fontSize20">
                   {t.timeoutSeconds === null
-                    ? 'No timeout (last step)'
-                    : `Timeout ${formatDuration(t.timeoutSeconds)} (active ${formatDuration(t.startsAtSeconds)} to ${formatDuration(t.endsAtSeconds ?? 0)})`}
+                    ? 'No timeout'
+                    : `Timeout ${formatDuration(t.timeoutSeconds)} (active ${formatDuration(t.startsAtSeconds)} to ${formatDuration(t.endsAtSeconds ?? 0)})${t.lastOfFilter ? ', then TaskRouter cancels the task' : ''}`}
                 </Text>
               </Box>
               {q && (

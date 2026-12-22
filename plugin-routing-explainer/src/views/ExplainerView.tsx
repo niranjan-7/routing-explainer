@@ -17,6 +17,7 @@ import { Timeline } from '../components/Timeline';
 import { TaskSummary } from '../components/TaskSummary';
 import { VerdictBanner } from '../components/VerdictBanner';
 import { VerifyPanel } from '../components/VerifyPanel';
+import { WhatIfPanel } from '../components/WhatIfPanel';
 import { WorkerMatrix } from '../components/WorkerMatrix';
 import { WorkflowHealth } from '../components/WorkflowHealth';
 import { useSelectedTask } from '../selection';
@@ -175,6 +176,11 @@ export const ExplainerView: React.FC<{ api: Api }> = ({ api }) => {
                     workers={state.report.workers}
                     targets={state.report.targetTrace}
                     focusTarget={state.report.currentTargetIndex}
+                  />
+                  <WhatIfPanel
+                    key={`${state.report.task.sid} ${state.report.generatedAt}`}
+                    api={api}
+                    report={state.report}
                   />
                   <Timeline api={api} taskSid={state.report.task.sid} />
                   <VerifyPanel api={api} taskSid={state.report.task.sid} />

@@ -27,7 +27,13 @@ export const FilterTrace: React.FC<{ entries: FilterTraceEntry[] }> = ({ entries
           >
             <Box display="flex" alignItems="center" columnGap="space30" flexWrap="wrap">
               <Text as="span" aria-hidden="true">
-                {f.kind === 'default' ? (f.winner ? '➡️' : '·') : f.matched ? '✅' : '❌'}
+                {f.kind === 'default'
+                  ? f.winner || f.fallback
+                    ? '➡️'
+                    : '·'
+                  : f.matched
+                    ? '✅'
+                    : '❌'}
               </Text>
               <Text as="span" fontWeight="fontWeightSemibold">
                 {f.kind === 'default'
@@ -44,12 +50,17 @@ export const FilterTrace: React.FC<{ entries: FilterTraceEntry[] }> = ({ entries
                   Used by TaskRouter
                 </Badge>
               )}
-              {f.kind === 'filter' && f.matched && !f.winner && (
+              {f.fallback && (
+                <Text as="span" color="colorTextWeak" fontSize="fontSize20">
+                  Used if the last step before it is skipped
+                </Text>
+              )}
+              {f.kind === 'filter' && f.matched && !f.winner && !f.fallback && (
                 <Text as="span" color="colorTextWeak" fontSize="fontSize20">
                   Matches too, but an earlier filter won
                 </Text>
               )}
-              {f.kind === 'default' && !f.winner && (
+              {f.kind === 'default' && !f.winner && !f.fallback && (
                 <Text as="span" color="colorTextWeak" fontSize="fontSize20">
                   Only used when no filter matches
                 </Text>

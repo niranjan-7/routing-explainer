@@ -108,7 +108,11 @@ export async function fetchRoutingData(
   workspaceSid: string,
   taskSid: string,
   concurrency = 10,
-  opts: { includeChannels?: boolean } = {},
+  opts: {
+    includeChannels?: boolean;
+    /** Which workers' capacity to look up. */
+    candidates?: (data: Omit<RoutingData, 'workerChannels'>) => string[];
+  } = {},
 ): Promise<RoutingData> {
   const ws = client.taskrouter.v1.workspaces(workspaceSid);
 
@@ -157,7 +161,8 @@ export async function fetchRoutingData(
   };
 
   // Only workers that already pass the expressions and activity need a capacity lookup.
-  const candidates = opts.includeChannels === false ? [] : selectChannelCandidates(partial);
+  const candidates =
+    opts.includeChannels === false ? [] : (opts.candidates ?? selectChannelCandidates)(partial);
   const channels = await mapLimit(candidates, concurrency, async (sid) => {
     try {
       const c = await ws.workers(sid).workerChannels(partial.task.channel).fetch();

@@ -9,9 +9,10 @@ import type { JsonValue, LintFinding, LintReport } from './types';
  * Findings marked `certain` follow from the configuration as it is now; `possible` ones are
  * guesses. Rules about flow come from
  * https://www.twilio.com/docs/taskrouter/workflow-configuration ("Evaluation"):
- *  - a later step is only reached through a timeout or skip_if on the step before it;
- *  - a task that times out of a filter continues with the NEXT matching filter, so a filter that
- *    is covered by an earlier one is still useful unless the earlier one has a step with no exit.
+ *  - a later step is only reached through a timeout or skip_if on the step before it.
+ * One rule there is wrong. OBSERVED on live TaskRouter on 2026-12-22: a task that times out of a
+ * filter's last step is canceled; only skip_if on that step leads to the next matching filter. So a
+ * filter covered by an earlier one is useless unless that one ends in a step with skip_if.
  */
 
 const SEVERITY = { error: 0, warning: 1, info: 2 } as const;
@@ -141,7 +142,7 @@ export function lint(data: LintData, now: Date = new Date()): LintReport {
       return;
     }
 
-    /** Filters already seen that keep every task they match (they have a step with no exit). */
+    /** Filters already seen that keep every task they match (nothing leads out of them). */
     const keepers: { name: string; ast: Ast }[] = [];
     const unseenTaskNames = new Set<string>();
 
@@ -187,7 +188,8 @@ export function lint(data: LintData, now: Date = new Date()): LintReport {
           const attribute = dotted(path);
           if (!taskNames.has(attribute)) unseenTaskNames.add(attribute);
         }
-        if (steps.some(noExit)) keepers.push({ name, ast: p.ast });
+        const last = steps.at(-1);
+        if (last && (steps.some(noExit) || !last.skip_if)) keepers.push({ name, ast: p.ast });
       }
 
       if (steps.length === 0) {

@@ -5,6 +5,8 @@ import type {
   RoutingReport,
   TimelineResponse,
   VerifyReport,
+  WhatIfChanges,
+  WhatIfResponse,
 } from './types';
 
 /** An error with a message already written for a supervisor. */
@@ -25,6 +27,7 @@ export interface Api {
   pendingTasks(): Promise<PendingTasksResponse>;
   timeline(taskSid: string): Promise<TimelineResponse>;
   lint(): Promise<LintReport>;
+  whatIf(taskSid: string, changes: WhatIfChanges): Promise<WhatIfResponse>;
 }
 
 export interface ApiOptions {
@@ -94,5 +97,7 @@ export function createApi(opts: ApiOptions): Api {
     pendingTasks: () => post<PendingTasksResponse>('routing-tasks', {}),
     timeline: (taskSid) => post<TimelineResponse>('routing-timeline', { taskSid }),
     lint: () => post<LintReport>('routing-lint', {}),
+    whatIf: (taskSid, changes) =>
+      post<WhatIfResponse>('routing-whatif', { taskSid, changes: JSON.stringify(changes) }),
   };
 }

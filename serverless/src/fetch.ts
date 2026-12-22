@@ -22,9 +22,9 @@ export async function mapLimit<T, R>(
   return results;
 }
 
-const isNotFound = (e: unknown): boolean => (e as { status?: number }).status === 404;
+export const isNotFound = (e: unknown): boolean => (e as { status?: number }).status === 404;
 
-function parseJsonObject(text: string | undefined | null): Record<string, JsonValue> {
+export function parseJsonObject(text: string | undefined | null): Record<string, JsonValue> {
   if (!text) return {};
   try {
     const v: unknown = JSON.parse(text);
@@ -181,7 +181,8 @@ export async function fetchRoutingData(
   try {
     task = await ws.tasks(taskSid).fetch();
   } catch (e) {
-    if (isNotFound(e)) throw new ReportError(`Task ${taskSid} was not found in this workspace.`);
+    if (isNotFound(e))
+      throw new ReportError(`Task ${taskSid} was not found in this workspace.`, 'task_not_found');
     throw e;
   }
 

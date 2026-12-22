@@ -1,5 +1,6 @@
 import type { Twilio } from 'twilio';
 import { fetchLintData, fetchOverviewData, fetchRoutingData } from './fetch';
+import { fetchFinished, fetchHistory } from './history-fetch';
 import { lint } from './lint';
 import { overview } from './overview';
 import { buildReport, ReportError } from './report';
@@ -9,6 +10,8 @@ import { twilioWorkerLister } from './twilio-lister';
 import { buildTimeline, type RawEvent } from './timeline';
 import type {
   ErrorBody,
+  FinishedTasksResponse,
+  HistoryResponse,
   LintReport,
   OverviewResponse,
   PendingTasksResponse,
@@ -92,7 +95,7 @@ async function authorize(
 
 function mapError(e: unknown, fn: string): HandlerResponse<never> {
   if (e instanceof BadChanges) return fail(400, 'bad_changes', e.message);
-  if (e instanceof ReportError) return fail(422, 'cannot_explain', e.message);
+  if (e instanceof ReportError) return fail(422, e.code, e.message);
   if ((e as { status?: number }).status === 429) {
     return fail(
       503,
@@ -224,6 +227,37 @@ export async function handleRoutingOverview(
     return { status: 200, body: overview(data, deps.now?.()) };
   } catch (e) {
     return mapError(e, 'routing-overview');
+  }
+}
+
+/** Recently finished tasks. Read-only, same auth as the report. */
+export async function handleRoutingFinished(
+  event: Event,
+  deps: HandlerDeps,
+): Promise<HandlerResponse<FinishedTasksResponse>> {
+  const denied = await authorize(event, deps, false);
+  if (denied) return denied;
+  try {
+    const now = deps.now?.() ?? new Date();
+    return { status: 200, body: await fetchFinished(deps.client, deps.workspaceSid, now) };
+  } catch (e) {
+    return mapError(e, 'routing-finished');
+  }
+}
+
+/** What happened to a task that is no longer waiting. Read-only, same auth as the report. */
+export async function handleRoutingHistory(
+  event: Event,
+  deps: HandlerDeps,
+): Promise<HandlerResponse<HistoryResponse>> {
+  const denied = await authorize(event, deps);
+  if (denied) return denied;
+  try {
+    const now = deps.now?.() ?? new Date();
+    const body = await fetchHistory(deps.client, deps.workspaceSid, event.taskSid as string, now);
+    return { status: 200, body };
+  } catch (e) {
+    return mapError(e, 'routing-history');
   }
 }
 

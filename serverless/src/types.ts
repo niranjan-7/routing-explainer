@@ -348,3 +348,94 @@ export interface SuggestResponse {
   /** Why there are none. */
   note: string | null;
 }
+
+// ---------------------------------------------------------------------------------------------
+// /routing-finished and /routing-history: tasks that are no longer waiting, from TaskRouter Events
+
+export type FinishedOutcome = 'completed' | 'canceled' | 'deleted';
+
+export interface FinishedTask {
+  sid: string;
+  endedAt: string;
+  outcome: FinishedOutcome;
+  reason: string | null;
+  channel: string;
+  queueName: string | null;
+  workflowName: string | null;
+}
+
+export interface FinishedTasksResponse {
+  generatedAt: string;
+  /** Most recent first. */
+  tasks: FinishedTask[];
+}
+
+/**
+ * How we know a worker's state at a past moment:
+ * - `recorded`  : an event says so;
+ * - `unchanged` : the worker has not been changed since, so today's value was true then too;
+ * - `guess`     : it changed since and no event shows the old value, so this is today's value.
+ */
+export type Evidence = 'recorded' | 'unchanged' | 'guess';
+
+export interface HistoryStep {
+  at: string;
+  /** Null while the task is still there. */
+  until: string | null;
+  reachedBy: 'start' | 'timeout' | 'skipped' | 'other';
+  /** Null for the default filter. */
+  filterName: string | null;
+  isDefault: boolean;
+  filterExpression: string | null;
+  queueName: string | null;
+  queueExpression: string | null;
+  targetExpression: string | null;
+}
+
+export type OfferResult =
+  'accepted' | 'rejected' | 'timeout' | 'canceled' | 'rescinded' | 'failed' | 'open';
+
+export interface HistoryOffer {
+  at: string;
+  answeredAt: string | null;
+  workerSid: string;
+  workerName: string;
+  result: OfferResult;
+  /** ONLY the attributes the step's expressions read, as they were at the time. */
+  attributes: Record<string, JsonValue>;
+}
+
+export interface HistoryWorker {
+  sid: string;
+  friendlyName: string;
+  /** No longer exists. */
+  deleted: boolean;
+  activityName: string;
+  activityEvidence: Evidence;
+  attributesEvidence: Evidence;
+  /** `could`: matched and was available. Whether there was room for the task is not recorded. */
+  verdict: 'offered' | 'could' | 'unavailable' | 'no_match';
+  failingClauses: string[];
+}
+
+export interface HistoryResponse {
+  generatedAt: string;
+  task: {
+    sid: string;
+    channel: string;
+    workflowName: string | null;
+    createdAt: string;
+    endedAt: string | null;
+    outcome: FinishedOutcome | 'assigned' | 'waiting';
+    reason: string | null;
+    /** ONLY the attributes the recorded expressions read. */
+    attributes: Record<string, JsonValue>;
+  };
+  summary: string;
+  steps: HistoryStep[];
+  offers: HistoryOffer[];
+  /** The moment `workers` describes: the offer that was accepted, else the last offer or the end. */
+  decidedAt: string;
+  workers: HistoryWorker[];
+  notes: string[];
+}

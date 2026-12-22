@@ -11,6 +11,8 @@ import { Tab, TabList, TabPanel, TabPanels, Tabs, useTabState } from '@twilio-pa
 import { Text } from '@twilio-paste/core/text';
 import { ApiError, type Api } from '../api';
 import { FilterTrace } from '../components/FilterTrace';
+import { FinishedTasks } from '../components/FinishedTasks';
+import { History } from '../components/History';
 import { Overview } from '../components/Overview';
 import { PendingTasks } from '../components/PendingTasks';
 import { TargetTrace } from '../components/TargetTrace';
@@ -22,16 +24,20 @@ import { WhatIfPanel } from '../components/WhatIfPanel';
 import { WorkerMatrix } from '../components/WorkerMatrix';
 import { WorkflowHealth } from '../components/WorkflowHealth';
 import { useSelectedTask } from '../selection';
-import type { RoutingReport } from '../types';
+import type { HistoryResponse, RoutingReport } from '../types';
 
 type State =
   | { kind: 'idle' }
   | { kind: 'loading'; sid: string }
   | { kind: 'error'; sid: string; message: string }
-  | { kind: 'done'; report: RoutingReport };
+  | { kind: 'done'; report: RoutingReport }
+  | { kind: 'history'; history: HistoryResponse };
+
+const WAITING = ['pending', 'reserved'];
 
 const EXPLAIN_TAB = 'routing-explainer-explain';
 const OVERVIEW_TAB = 'routing-explainer-overview';
+const FINISHED_TAB = 'routing-explainer-finished';
 const HEALTH_TAB = 'routing-explainer-health';
 const SID = /^WT[0-9a-fA-F]{32}$/;
 
@@ -57,8 +63,20 @@ export const ExplainerView: React.FC<{ api: Api }> = ({ api }) => {
       const id = ++request.current;
       setState({ kind: 'loading', sid });
       try {
-        const report = await api.report(sid);
-        if (id === request.current) setState({ kind: 'done', report });
+        let report: RoutingReport | null = null;
+        try {
+          report = await api.report(sid);
+        } catch (e) {
+          // TaskRouter deletes finished tasks, but keeps their events.
+          if (!(e instanceof ApiError && e.code === 'task_not_found')) throw e;
+        }
+        if (id !== request.current) return;
+        if (report && WAITING.includes(report.task.assignmentStatus)) {
+          setState({ kind: 'done', report });
+          return;
+        }
+        const history = await api.history(sid);
+        if (id === request.current) setState({ kind: 'history', history });
       } catch (e) {
         if (id === request.current) {
           setState({
@@ -80,7 +98,13 @@ export const ExplainerView: React.FC<{ api: Api }> = ({ api }) => {
   }, [selected, explain, selectTab]);
 
   const currentSid =
-    state.kind === 'done' ? state.report.task.sid : state.kind === 'idle' ? null : state.sid;
+    state.kind === 'done'
+      ? state.report.task.sid
+      : state.kind === 'history'
+        ? state.history.task.sid
+        : state.kind === 'idle'
+          ? null
+          : state.sid;
 
   return (
     <Box width="100%" height="100%" overflowY="auto">
@@ -92,12 +116,14 @@ export const ExplainerView: React.FC<{ api: Api }> = ({ api }) => {
           <TabList aria-label="Routing Explainer">
             <Tab id={EXPLAIN_TAB}>Explain a task</Tab>
             <Tab id={OVERVIEW_TAB}>Stuck tasks</Tab>
+            <Tab id={FINISHED_TAB}>Finished tasks</Tab>
             <Tab id={HEALTH_TAB}>Workflow health</Tab>
           </TabList>
           <TabPanels>
             <TabPanel tabId={EXPLAIN_TAB}>
               <Text as="p">
-                Why isn't this task routing? Pick a waiting task, or paste a task SID.
+                Why isn't this task routing? Pick a waiting task, or paste the SID of any task from
+                the last 30 days.
               </Text>
 
               <Box
@@ -169,6 +195,12 @@ export const ExplainerView: React.FC<{ api: Api }> = ({ api }) => {
                   </Button>
                 </Alert>
               )}
+              {state.kind === 'history' && (
+                <Box display="flex" flexDirection="column" rowGap="space70">
+                  <History history={state.history} />
+                  <Timeline api={api} taskSid={state.history.task.sid} />
+                </Box>
+              )}
               {state.kind === 'done' && (
                 <Box display="flex" flexDirection="column" rowGap="space70" data-testid="report">
                   <VerdictBanner report={state.report} />
@@ -194,6 +226,16 @@ export const ExplainerView: React.FC<{ api: Api }> = ({ api }) => {
               <Overview
                 api={api}
                 active={tabs.selectedId === OVERVIEW_TAB}
+                onExplain={(sid) => {
+                  selectTab(EXPLAIN_TAB);
+                  void explain(sid);
+                }}
+              />
+            </TabPanel>
+            <TabPanel tabId={FINISHED_TAB}>
+              <FinishedTasks
+                api={api}
+                active={tabs.selectedId === FINISHED_TAB}
                 onExplain={(sid) => {
                   selectTab(EXPLAIN_TAB);
                   void explain(sid);

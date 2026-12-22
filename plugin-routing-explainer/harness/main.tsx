@@ -9,7 +9,9 @@ import type { ScenarioKey } from '../../scripts/lib/demo-plan';
 import { suggest } from '../../serverless/src/suggest';
 import { whatIf } from '../../serverless/src/whatif';
 import { dataFor } from '../../serverless/test/fixtures';
-import type { Api } from '../src/api';
+import { buildHistory, readStory } from '../../serverless/src/history';
+import { ACCEPTED, SKILLED, TASK } from '../../serverless/test/history-fixtures';
+import { ApiError, type Api } from '../src/api';
 import { selectTask } from '../src/selection';
 import { ExplainerView } from '../src/views/ExplainerView';
 import type { LintReport, OverviewResponse, RoutingReport } from '../src/types';
@@ -35,7 +37,7 @@ const api: Api = {
   report: async (sid) => {
     await new Promise((r) => setTimeout(r, 200));
     const r = bySid().get(sid);
-    if (!r) throw new Error('unknown');
+    if (!r) throw new ApiError('unknown', 'task_not_found', 422);
     return r;
   },
   timeline: async (sid) => {
@@ -73,6 +75,35 @@ const api: Api = {
       data.workerChannels[w.sid] ??= { assigned: 0, configured: 1, available: true };
     return suggest(data);
   },
+  finished: async () => ({
+    generatedAt: '',
+    tasks: [
+      {
+        sid: TASK,
+        endedAt: '2026-12-20T10:05:00.000Z',
+        outcome: 'completed',
+        reason: null,
+        channel: 'chat',
+        queueName: 'Support',
+        workflowName: 'Main',
+      },
+    ],
+  }),
+  history: async () =>
+    buildHistory(
+      readStory(TASK, ACCEPTED),
+      ['ann', 'ben', 'dan'].map((n) => ({
+        sid: `WK_${n}`,
+        friendlyName: n,
+        attributes: SKILLED,
+        activitySid: 'WA_on',
+        activityName: 'Available',
+        available: true,
+        deleted: n === 'dan',
+        activityEvidence: 'recorded',
+        attributesEvidence: n === 'dan' ? 'guess' : 'recorded',
+      })),
+    ),
   whatIf: async (sid, changes) => {
     const data = dataFor(sid.replace('WT_', '') as ScenarioKey);
     // The Function would look these up; here everyone not in the fixture has room for one task.

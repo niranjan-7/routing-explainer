@@ -124,6 +124,24 @@ only suggested if nothing simpler works, and then as few as possible. Nothing is
 It does not suggest changes to the task or the workflow. `npm run check:live -w scripts -- --suggest`
 re-checks every suggestion for the demo tasks on fresh data.
 
+## `/routing-finished` and `/routing-history` (M12)
+
+`POST { Token }` lists the 50 latest finished tasks. `POST { Token, taskSid }` rebuilds what happened to
+one: the steps it went through, who it was offered to, and every worker at the moment that decided it.
+Read-only, same auth, up to 30 days back (we ask for 29). It works after TaskRouter has deleted the
+task, and after the workflow was changed or deleted, because it uses only TaskRouter Events.
+
+| What                                                           | Where it comes from                       |
+| -------------------------------------------------------------- | ----------------------------------------- |
+| Filter, step and queue rules, task attributes, offered workers | recorded in the task's own events         |
+| Other workers' activity and attributes at that moment          | worked back from worker events, see below |
+| How busy a worker was                                          | not recorded; the answer says so          |
+
+Each other worker's state is `recorded` (an event shows it), `unchanged` (nothing changed since) or
+`guess` (it changed, and no event shows the old value). The summary says "probably" if it rests on a
+guess. Worker events are read workspace-wide, so the number of requests hardly depends on team size.
+On a very busy workspace these lists are cut at 1000 events each, and more workers become guesses.
+
 ## How the current step is chosen
 
 1. Walk the matching filter's targets, adding each `timeout`; the task's age picks the step.

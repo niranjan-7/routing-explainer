@@ -21,7 +21,14 @@ import type {
   WorkerRow,
 } from './types';
 
-export class ReportError extends Error {}
+export class ReportError extends Error {
+  constructor(
+    message: string,
+    readonly code: 'cannot_explain' | 'task_not_found' = 'cannot_explain',
+  ) {
+    super(message);
+  }
+}
 
 export interface RawTarget {
   queue?: string;
@@ -575,7 +582,7 @@ function buildVerdict(
 
 export type Path = (string | number)[];
 
-function collectIdentifiers(ast: Ast, out: Path[]): void {
+export function collectIdentifiers(ast: Ast, out: Path[]): void {
   switch (ast.type) {
     case 'identifier':
       out.push(ast.path);
@@ -631,7 +638,10 @@ function attributeName(path: Path): string {
 }
 
 /** Copies only the given paths (cut at the first array index) out of an attribute object. */
-function pickPaths(source: Record<string, JsonValue>, paths: Path[]): Record<string, JsonValue> {
+export function pickPaths(
+  source: Record<string, JsonValue>,
+  paths: Path[],
+): Record<string, JsonValue> {
   const out: Record<string, JsonValue> = {};
   for (const full of paths) {
     const path: string[] = [];

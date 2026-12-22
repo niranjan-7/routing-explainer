@@ -1,10 +1,18 @@
 /** Response shapes come from the Functions (single source of truth: serverless/src/types.ts). */
 export type {
   ErrorBody,
+  Evidence,
+  FinishedTask,
+  FinishedTasksResponse,
   FilterTraceEntry,
+  HistoryOffer,
+  HistoryResponse,
+  HistoryStep,
+  HistoryWorker,
   JsonValue,
   LintFinding,
   LintReport,
+  OfferResult,
   OverviewResponse,
   OverviewTask,
   PendingTask,

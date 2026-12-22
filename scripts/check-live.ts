@@ -9,11 +9,18 @@
  *   npm run check:live -w scripts -- --lint      # only print what the workflow linter finds
  *   npm run check:live -w scripts -- --overview  # only compare the stuck-task causes
  *   npm run check:live -w scripts -- --suggest   # only re-check every suggested fix
+ *   npm run check:live -w scripts -- --history   # only print what happened to finished tasks
  *   npm run check:live -w scripts -- --save      # write the reports to plugin harness/dist
  */
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { fetchLintData, fetchOverviewData, fetchRoutingData } from '../serverless/src/fetch';
+import {
+  fetchLintData,
+  fetchOverviewData,
+  fetchRoutingData,
+  mapLimit,
+} from '../serverless/src/fetch';
+import { fetchFinished, fetchHistory } from '../serverless/src/history-fetch';
 import { handleRoutingTimeline, type HandlerDeps } from '../serverless/src/handler';
 import { lint } from '../serverless/src/lint';
 import { overview } from '../serverless/src/overview';
@@ -142,6 +149,33 @@ async function main(): Promise<void> {
     }
     console.log(`${o.tasks.length} waiting tasks, ${wrong} wrong, ${Date.now() - t0} ms.`);
     if (wrong) process.exitCode = 1;
+    return;
+  }
+
+  if (args.has('--history')) {
+    const now = new Date();
+    const { tasks } = await fetchFinished(client, state.workspaceSid, now);
+    const all = await mapLimit(tasks, 5, async (t) => {
+      const t0 = Date.now();
+      const h = await fetchHistory(client, state.workspaceSid, t.sid, now);
+      return { t, h, ms: Date.now() - t0 };
+    });
+    for (const { t, h, ms } of all) {
+      console.log(`\n${t.sid.slice(-6)} ${t.outcome} (${ms} ms): ${h.summary}`);
+      for (const s of h.steps)
+        console.log(
+          `   ${s.at.slice(11, 19)} ${s.reachedBy}: ${s.filterName ?? 'default'} > ${s.queueName}`,
+        );
+      for (const o of h.offers) console.log(`   offer ${o.workerName}: ${o.result}`);
+      const by = (v: string) =>
+        h.workers
+          .filter((w) => w.verdict === v)
+          .map((w) => `${w.friendlyName}/${w.activityEvidence[0]}${w.attributesEvidence[0]}`);
+      console.log(
+        `   offered [${by('offered')}] could [${by('could')}] unavailable [${by('unavailable')}] no match ${by('no_match').length}`,
+      );
+    }
+    console.log(`${tasks.length} finished tasks.`);
     return;
   }
 

@@ -50,6 +50,7 @@ const SPECS: Record<string, Spec> = {
   'task.wrapup': { text: () => 'Task moved to wrap-up', tone: 'info' },
   'task.completed': { text: () => 'Task completed', tone: 'good' },
   'task.canceled': { text: () => 'Task canceled', tone: 'bad' },
+  'task.deleted': { text: () => 'Task deleted', tone: 'info' },
   'workflow.timeout': {
     text: () => 'Reached the end of the workflow without being accepted',
     tone: 'bad',
@@ -85,7 +86,8 @@ const rank = (e: RawEvent): number => {
   return i === -1 ? ORDER.length : i;
 };
 
-export function buildTimeline(raw: RawEvent[]): TimelineEvent[] {
+/** Oldest first, with the events of one routing move in their logical order. */
+export function sortEvents(raw: RawEvent[]): { e: RawEvent; ms: number }[] {
   // The list order is not documented either.
   const sorted = raw
     .map((e) => ({ e, ms: e.eventDateMs ?? new Date(e.eventDate).getTime(), move: 0 }))
@@ -95,19 +97,21 @@ export function buildTimeline(raw: RawEvent[]): TimelineEvent[] {
     const prev = sorted[i - 1];
     if (prev) x.move = prev.move + (x.ms - prev.ms > SAME_MOVE_MS ? 1 : 0);
   });
-  return sorted
-    .sort((a, b) => a.move - b.move || rank(a.e) - rank(b.e))
-    .map(({ e, ms }) => {
-      const queueName = nameIn(e, 'task_queue_name');
-      const workerName = nameIn(e, 'worker_name');
-      const spec = SPECS[e.eventType];
-      return {
-        at: new Date(ms).toISOString(),
-        eventType: e.eventType,
-        label: spec ? spec.text(queueName, workerName) : e.description || e.eventType,
-        tone: spec?.tone ?? 'info',
-        ...(queueName ? { queueName } : {}),
-        ...(workerName ? { workerName } : {}),
-      };
-    });
+  return sorted.sort((a, b) => a.move - b.move || rank(a.e) - rank(b.e));
+}
+
+export function buildTimeline(raw: RawEvent[]): TimelineEvent[] {
+  return sortEvents(raw).map(({ e, ms }) => {
+    const queueName = nameIn(e, 'task_queue_name');
+    const workerName = nameIn(e, 'worker_name');
+    const spec = SPECS[e.eventType];
+    return {
+      at: new Date(ms).toISOString(),
+      eventType: e.eventType,
+      label: spec ? spec.text(queueName, workerName) : e.description || e.eventType,
+      tone: spec?.tone ?? 'info',
+      ...(queueName ? { queueName } : {}),
+      ...(workerName ? { workerName } : {}),
+    };
+  });
 }

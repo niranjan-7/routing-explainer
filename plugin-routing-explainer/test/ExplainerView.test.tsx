@@ -68,7 +68,7 @@ describe('ExplainerView', () => {
   it('shows the empty state first, then a friendly error with retry', async () => {
     const report = jest
       .fn()
-      .mockRejectedValueOnce(new ApiError('No such task.', 'task_not_found', 422))
+      .mockRejectedValueOnce(new ApiError('No such task.', 'cannot_explain', 422))
       .mockResolvedValueOnce(reportFor('noSkillMatch'));
     renderWithTheme(<ExplainerView api={fakeApi({ report })} />);
     expect(screen.getByTestId('empty-state')).toBeInTheDocument();

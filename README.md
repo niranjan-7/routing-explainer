@@ -6,7 +6,7 @@ reason they can or cannot take it (failed expression clause with actual values, 
 capacity), plus a plain-English verdict, a timeline of TaskRouter events, and a Verify button that
 cross-checks our evaluator against TaskRouter's own. A "Workflow health" tab finds mistakes in the
 workflows and queues themselves, before a task gets stuck, and "What if" shows whether a change to a worker or the task would help,
-without saving anything.
+without saving anything. "Stuck tasks" groups everything that is waiting by cause.
 
 > Status: deployed to a dev Flex account and working there. Demo GIF: not recorded yet.
 
@@ -22,12 +22,12 @@ flowchart LR
   SEED[scripts/seed-demo.ts] -- creates and only touches --> W[(Demo workspace)]
 ```
 
-| Path                        | What                                                                                                                 |
-| --------------------------- | -------------------------------------------------------------------------------------------------------------------- |
-| `packages/expr`             | Pure TS TaskRouter expression engine with traces and failure explanations                                            |
-| `scripts/`                  | `seed-demo.ts`: builds a demo workspace with ten stuck-task scenarios                                                |
-| `serverless/`               | Functions: `routing-report`, `routing-verify`, `routing-tasks`, `routing-timeline`, `routing-lint`, `routing-whatif` |
-| `plugin-routing-explainer/` | Flex UI 2.x plugin (Paste) and a no-Flex browser harness                                                             |
+| Path                        | What                                                                                                                                     |
+| --------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| `packages/expr`             | Pure TS TaskRouter expression engine with traces and failure explanations                                                                |
+| `scripts/`                  | `seed-demo.ts`: builds a demo workspace with ten stuck-task scenarios                                                                    |
+| `serverless/`               | Functions: `routing-report`, `routing-verify`, `routing-tasks`, `routing-timeline`, `routing-lint`, `routing-whatif`, `routing-overview` |
+| `plugin-routing-explainer/` | Flex UI 2.x plugin (Paste) and a no-Flex browser harness                                                                                 |
 
 ## Try it
 

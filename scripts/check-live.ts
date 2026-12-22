@@ -7,16 +7,23 @@
  *   npm run check:live -w scripts -- escalation   # only the named scenarios
  *   npm run check:live -w scripts -- --probes    # also settle the behaviours the docs leave open
  *   npm run check:live -w scripts -- --lint      # only print what the workflow linter finds
+ *   npm run check:live -w scripts -- --overview  # only compare the stuck-task causes
  *   npm run check:live -w scripts -- --save      # write the reports to plugin harness/dist
  */
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { fetchLintData, fetchRoutingData } from '../serverless/src/fetch';
+import { fetchLintData, fetchOverviewData, fetchRoutingData } from '../serverless/src/fetch';
 import { handleRoutingTimeline, type HandlerDeps } from '../serverless/src/handler';
 import { lint } from '../serverless/src/lint';
+import { overview } from '../serverless/src/overview';
 import { buildReport } from '../serverless/src/report';
 import { twilioWorkerLister } from '../serverless/src/twilio-lister';
-import type { RoutingReport, TimelineResponse, VerifyReport } from '../serverless/src/types';
+import type {
+  StuckCause,
+  RoutingReport,
+  TimelineResponse,
+  VerifyReport,
+} from '../serverless/src/types';
 import { verifyTask } from '../serverless/src/verify';
 import { COMPLEX_SCENARIOS, type Expected } from './lib/complex-plan';
 import { DEMO_PREFIX } from './lib/demo-plan';
@@ -47,6 +54,20 @@ const BASE: Record<string, Expected> = {
     },
   },
   backlog: { filter: 'VIP', step: 1, queue: 'VIP', near: { dev: 'no_capacity' } },
+};
+
+/** Why each demo task is stuck, however long it has been waiting. */
+const CAUSES: Record<string, StuckCause> = {
+  noSkillMatch: 'no_match',
+  allOffline: 'nobody_available',
+  chatCapacityFull: 'at_capacity',
+  wrongChannel: 'at_capacity',
+  backlog: 'at_capacity',
+  escalation: 'nobody_available',
+  stickyAgent: 'nobody_available', // step 1; on step 2, after an hour, jon is full
+  regional: 'no_match',
+  missedReservation: 'nobody_available',
+  looseTypes: 'at_capacity',
 };
 
 const bare = (name: string | null | undefined) => name?.replace(SHARED_PREFIX, '');
@@ -100,6 +121,24 @@ async function main(): Promise<void> {
     console.log(
       `${r.findings.length} findings in ${r.workflowCount} workflows, ${r.queueCount} queues, ${r.workerCount} workers, ${r.taskSampleCount} tasks.`,
     );
+    return;
+  }
+
+  if (args.has('--overview')) {
+    const t0 = Date.now();
+    const o = overview(await fetchOverviewData(client, state.workspaceSid));
+    const keys = new Map(Object.entries(state.tasks).map(([k, sid]) => [sid, k]));
+    let wrong = 0;
+    for (const t of o.tasks) {
+      const key = keys.get(t.sid) ?? '(not a demo task)';
+      const want = key === 'stickyAgent' && t.step === 2 ? 'at_capacity' : CAUSES[key];
+      const ok = want === undefined || want === t.cause;
+      if (!ok) wrong++;
+      console.log(`${ok ? 'ok  ' : 'FAIL'} ${key}: ${t.cause}${ok ? '' : `, expected ${want}`}`);
+      console.log(`     ${t.summary}`);
+    }
+    console.log(`${o.tasks.length} waiting tasks, ${wrong} wrong, ${Date.now() - t0} ms.`);
+    if (wrong) process.exitCode = 1;
     return;
   }
 

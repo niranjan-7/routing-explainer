@@ -11,6 +11,19 @@ export interface LintData extends Workspace {
   taskAttributes: Record<string, JsonValue>[];
 }
 
+type Channel = { assigned: number; configured: number; available: boolean };
+
+/** Everything the stuck-task overview needs, already fetched. */
+export interface OverviewData extends Workspace {
+  /** By SID. `configuration` is the raw JSON text. */
+  workflows: Record<string, { friendlyName: string; configuration: string }>;
+  /** Waiting tasks, oldest first. */
+  tasks: (RoutingData['task'] & { workflowSid: string })[];
+  hasMore: boolean;
+  /** By worker SID, then channel. A missing worker was not looked up. */
+  channels: Record<string, Record<string, Channel>>;
+}
+
 /** Everything the report builder needs, already fetched. Pure data: no Twilio types. */
 export interface RoutingData {
   task: {

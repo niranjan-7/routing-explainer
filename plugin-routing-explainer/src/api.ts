@@ -1,6 +1,7 @@
 import type {
   ErrorBody,
   LintReport,
+  OverviewResponse,
   PendingTasksResponse,
   RoutingReport,
   TimelineResponse,
@@ -27,6 +28,7 @@ export interface Api {
   pendingTasks(): Promise<PendingTasksResponse>;
   timeline(taskSid: string): Promise<TimelineResponse>;
   lint(): Promise<LintReport>;
+  overview(): Promise<OverviewResponse>;
   whatIf(taskSid: string, changes: WhatIfChanges): Promise<WhatIfResponse>;
 }
 
@@ -97,6 +99,7 @@ export function createApi(opts: ApiOptions): Api {
     pendingTasks: () => post<PendingTasksResponse>('routing-tasks', {}),
     timeline: (taskSid) => post<TimelineResponse>('routing-timeline', { taskSid }),
     lint: () => post<LintReport>('routing-lint', {}),
+    overview: () => post<OverviewResponse>('routing-overview', {}),
     whatIf: (taskSid, changes) =>
       post<WhatIfResponse>('routing-whatif', { taskSid, changes: JSON.stringify(changes) }),
   };

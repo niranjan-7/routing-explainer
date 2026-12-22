@@ -11,6 +11,7 @@ import { Tab, TabList, TabPanel, TabPanels, Tabs, useTabState } from '@twilio-pa
 import { Text } from '@twilio-paste/core/text';
 import { ApiError, type Api } from '../api';
 import { FilterTrace } from '../components/FilterTrace';
+import { Overview } from '../components/Overview';
 import { PendingTasks } from '../components/PendingTasks';
 import { TargetTrace } from '../components/TargetTrace';
 import { Timeline } from '../components/Timeline';
@@ -30,6 +31,7 @@ type State =
   | { kind: 'done'; report: RoutingReport };
 
 const EXPLAIN_TAB = 'routing-explainer-explain';
+const OVERVIEW_TAB = 'routing-explainer-overview';
 const HEALTH_TAB = 'routing-explainer-health';
 const SID = /^WT[0-9a-fA-F]{32}$/;
 
@@ -89,6 +91,7 @@ export const ExplainerView: React.FC<{ api: Api }> = ({ api }) => {
         <Tabs state={tabs}>
           <TabList aria-label="Routing Explainer">
             <Tab id={EXPLAIN_TAB}>Explain a task</Tab>
+            <Tab id={OVERVIEW_TAB}>Stuck tasks</Tab>
             <Tab id={HEALTH_TAB}>Workflow health</Tab>
           </TabList>
           <TabPanels>
@@ -186,6 +189,16 @@ export const ExplainerView: React.FC<{ api: Api }> = ({ api }) => {
                   <VerifyPanel api={api} taskSid={state.report.task.sid} />
                 </Box>
               )}
+            </TabPanel>
+            <TabPanel tabId={OVERVIEW_TAB}>
+              <Overview
+                api={api}
+                active={tabs.selectedId === OVERVIEW_TAB}
+                onExplain={(sid) => {
+                  selectTab(EXPLAIN_TAB);
+                  void explain(sid);
+                }}
+              />
             </TabPanel>
             <TabPanel tabId={HEALTH_TAB}>
               <WorkflowHealth api={api} active={tabs.selectedId === HEALTH_TAB} />

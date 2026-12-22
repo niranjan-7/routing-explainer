@@ -24,6 +24,7 @@ export function fakeApi(over: Partial<Api> = {}): Api {
       .mockResolvedValue({ generatedAt: '2026-12-04T10:20:00Z', tasks: [], hasMore: false }),
     lint: jest.fn().mockRejectedValue(new Error('lint not stubbed')),
     whatIf: jest.fn().mockRejectedValue(new Error('whatIf not stubbed')),
+    overview: jest.fn().mockRejectedValue(new Error('overview not stubbed')),
     ...over,
   } as Api;
 }

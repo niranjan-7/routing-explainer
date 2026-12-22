@@ -1,6 +1,7 @@
 import type { Twilio } from 'twilio';
-import { fetchLintData, fetchRoutingData } from './fetch';
+import { fetchLintData, fetchOverviewData, fetchRoutingData } from './fetch';
 import { lint } from './lint';
+import { overview } from './overview';
 import { buildReport, ReportError } from './report';
 import { BadChanges, parseChanges, whatIf, whatIfCandidates } from './whatif';
 import { twilioWorkerLister } from './twilio-lister';
@@ -8,6 +9,7 @@ import { buildTimeline, type RawEvent } from './timeline';
 import type {
   ErrorBody,
   LintReport,
+  OverviewResponse,
   PendingTasksResponse,
   RoutingReport,
   TimelineResponse,
@@ -184,6 +186,21 @@ export async function handleRoutingLint(
     return { status: 200, body: lint(data, deps.now?.()) };
   } catch (e) {
     return mapError(e, 'routing-lint');
+  }
+}
+
+/** Why every waiting task is waiting. Read-only, same auth as the report. */
+export async function handleRoutingOverview(
+  event: Event,
+  deps: HandlerDeps,
+): Promise<HandlerResponse<OverviewResponse>> {
+  const denied = await authorize(event, deps, false);
+  if (denied) return denied;
+  try {
+    const data = await fetchOverviewData(deps.client, deps.workspaceSid);
+    return { status: 200, body: overview(data, deps.now?.()) };
+  } catch (e) {
+    return mapError(e, 'routing-overview');
   }
 }
 

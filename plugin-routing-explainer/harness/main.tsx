@@ -11,7 +11,7 @@ import { dataFor } from '../../serverless/test/fixtures';
 import type { Api } from '../src/api';
 import { selectTask } from '../src/selection';
 import { ExplainerView } from '../src/views/ExplainerView';
-import type { LintReport, RoutingReport } from '../src/types';
+import type { LintReport, OverviewResponse, RoutingReport } from '../src/types';
 
 let all: Record<string, RoutingReport> = {};
 let keys: string[] = [];
@@ -62,6 +62,10 @@ const api: Api = {
     };
   },
   lint: async () => (await fetch('lint.json')).json() as Promise<LintReport>,
+  overview: async () => {
+    const o = (await (await fetch('overview.json')).json()) as OverviewResponse;
+    return { ...o, tasks: o.tasks.map((t) => ({ ...t, sid: sidOf(t.sid.replace('WT_', '')) })) };
+  },
   whatIf: async (sid, changes) => {
     const data = dataFor(sid.replace('WT_', '') as ScenarioKey);
     // The Function would look these up; here everyone not in the fixture has room for one task.

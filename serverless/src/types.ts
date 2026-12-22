@@ -293,3 +293,40 @@ export interface WhatIfResponse {
   after: RoutingReport;
   notes: string[];
 }
+
+// ---------------------------------------------------------------------------------------------
+// /routing-overview: why every waiting task is waiting
+
+export type StuckCause =
+  /** No worker matches the step's expressions. */
+  | 'no_match'
+  /** Workers match, but all are in an unavailable activity. */
+  | 'nobody_available'
+  /** Workers match and are available, but have no room on the task's channel. */
+  | 'at_capacity'
+  /** Workers match and are available, but do not accept the task's channel. */
+  | 'channel_off'
+  /** A worker can take it, so it should be offered soon or is behind older tasks. */
+  | 'can_route'
+  /** It is being offered to a worker right now. */
+  | 'being_offered'
+  /** It is past every step, or its workflow can't be read. */
+  | 'no_step'
+  /** Too many workers to look up everyone's capacity. */
+  | 'not_checked';
+
+export interface OverviewTask extends PendingTask {
+  workflowName: string;
+  /** 1-based step the task is on; null for `no_step`. */
+  step: number | null;
+  cause: StuckCause;
+  /** The report's verdict for this task. */
+  summary: string;
+}
+
+export interface OverviewResponse {
+  generatedAt: string;
+  tasks: OverviewTask[];
+  /** More tasks are waiting than were checked. */
+  hasMore: boolean;
+}

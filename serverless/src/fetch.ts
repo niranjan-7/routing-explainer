@@ -1,5 +1,6 @@
 import type { Twilio } from 'twilio';
-import type { LintData, RoutingData, Workspace } from './data';
+import type { LintData, OverviewData, RoutingData, Workspace } from './data';
+import { overviewCandidates } from './overview';
 import { ReportError, selectChannelCandidates } from './report';
 import type { JsonValue } from './types';
 
@@ -98,6 +99,66 @@ export async function fetchLintData(client: Twilio, workspaceSid: string): Promi
   };
 }
 
+type TaskInstance = Awaited<
+  ReturnType<ReturnType<ReturnType<Twilio['taskrouter']['v1']['workspaces']>['tasks']>['fetch']>
+>;
+
+const toTask = (task: TaskInstance): RoutingData['task'] => ({
+  sid: task.sid,
+  attributes: parseJsonObject(task.attributes),
+  assignmentStatus: task.assignmentStatus,
+  channel: task.taskChannelUniqueName,
+  ageSeconds: task.age,
+  priority: task.priority,
+  dateCreated: task.dateCreated.toISOString(),
+  queueSid: task.taskQueueSid ?? null,
+  queueName: task.taskQueueFriendlyName ?? null,
+});
+
+/** The overview covers at most this many waiting tasks... */
+export const OVERVIEW_TASKS = 200;
+/** ...and looks up the capacity of at most this many workers, one request each. */
+export const OVERVIEW_LOOKUPS = 300;
+
+/** Reads the workspace once and explains many tasks from it. READ-ONLY. */
+export async function fetchOverviewData(
+  client: Twilio,
+  workspaceSid: string,
+  concurrency = 10,
+): Promise<OverviewData> {
+  const ws = client.taskrouter.v1.workspaces(workspaceSid);
+  const [workspace, workflows, list] = await Promise.all([
+    fetchWorkspace(client, workspaceSid, concurrency),
+    ws.workflows.list(),
+    ws.tasks.list({
+      assignmentStatus: ['pending', 'reserved'],
+      ordering: 'DateCreated:asc',
+      limit: OVERVIEW_TASKS + 1,
+      pageSize: 100,
+    }),
+  ]);
+  const partial: Omit<OverviewData, 'channels'> = {
+    ...workspace,
+    workflows: Object.fromEntries(workflows.map((w) => [w.sid, w])),
+    tasks: list.slice(0, OVERVIEW_TASKS).map((t) => ({ ...toTask(t), workflowSid: t.workflowSid })),
+    hasMore: list.length > OVERVIEW_TASKS,
+  };
+  const wanted = overviewCandidates(partial).slice(0, OVERVIEW_LOOKUPS);
+  const channels = await mapLimit(wanted, concurrency, async (sid) => {
+    const all = await ws.workers(sid).workerChannels.list();
+    return [
+      sid,
+      Object.fromEntries(
+        all.map((c) => [
+          c.taskChannelUniqueName,
+          { assigned: c.assignedTasks, configured: c.configuredCapacity, available: c.available },
+        ]),
+      ),
+    ] as const;
+  });
+  return { ...partial, channels: Object.fromEntries(channels) };
+}
+
 /**
  * Reads everything the report needs from TaskRouter. READ-ONLY: it only fetches and lists.
  * Field names follow the twilio@5 Node SDK (taskrouter v1) and the REST docs:
@@ -140,17 +201,7 @@ export async function fetchRoutingData(
   }
 
   const partial: Omit<RoutingData, 'workerChannels'> = {
-    task: {
-      sid: task.sid,
-      attributes: parseJsonObject(task.attributes),
-      assignmentStatus: task.assignmentStatus,
-      channel: task.taskChannelUniqueName,
-      ageSeconds: task.age,
-      priority: task.priority,
-      dateCreated: task.dateCreated.toISOString(),
-      queueSid: task.taskQueueSid ?? null,
-      queueName: task.taskQueueFriendlyName ?? null,
-    },
+    task: toTask(task),
     workflow: { sid: workflow.sid, friendlyName: workflow.friendlyName, configuration },
     ...workspace,
     pendingTasks: pending.map((p) => ({

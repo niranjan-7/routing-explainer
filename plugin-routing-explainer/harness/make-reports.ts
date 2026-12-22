@@ -2,6 +2,8 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { SCENARIOS } from '../../scripts/lib/demo-plan';
+import { overview } from '../../serverless/src/overview';
+import { demoOverview } from '../../serverless/test/overview-fixtures';
 import { lint } from '../../serverless/src/lint';
 import { buildReport } from '../../serverless/src/report';
 import { dataFor } from '../../serverless/test/fixtures';
@@ -13,4 +15,5 @@ const dist = join(__dirname, 'dist');
 mkdirSync(dist, { recursive: true });
 writeFileSync(join(dist, 'reports.json'), JSON.stringify(reports, null, 2));
 writeFileSync(join(dist, 'lint.json'), JSON.stringify(lint(brokenWorkspace(), now), null, 2));
+writeFileSync(join(dist, 'overview.json'), JSON.stringify(overview(demoOverview(), now), null, 2));
 console.log(`wrote ${Object.keys(reports).length} reports`);

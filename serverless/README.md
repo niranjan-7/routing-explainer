@@ -102,6 +102,19 @@ the task is treated as if it entered the workflow now. It shows who could take t
 TaskRouter would pick. `npm run check:whatif -w scripts` compares predictions with a real change to a
 demo worker, then puts the worker back.
 
+## `/routing-overview` (M10)
+
+`POST { Token }` says why every waiting task is waiting: one `cause` per task plus the same verdict as
+its report. Read-only, same auth. The workspace is read once for all tasks.
+
+| Limit                            | Beyond it                                                      |
+| -------------------------------- | -------------------------------------------------------------- |
+| The 200 oldest waiting tasks     | `hasMore` is true                                              |
+| Capacity lookups for 300 workers | tasks that depend on the others are `not_checked`, not guessed |
+
+If workers are held back for different reasons, the one closest to being solved is the cause: busy
+before channel off, before not available, before no match.
+
 ## How the current step is chosen
 
 1. Walk the matching filter's targets, adding each `timeout`; the task's age picks the step.

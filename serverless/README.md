@@ -73,6 +73,26 @@ https://www.twilio.com/docs/taskrouter/api/event/reference (event types). Unveri
 (we sort), `event_data` key names for queue/reservation events (we try `task_queue_sid`,
 `worker_sid`; names are simply omitted if absent), and whether Events are on by default.
 
+## `/routing-lint` (M8)
+
+`POST { Token }` checks every workflow and queue for mistakes, without looking at one task. Read-only,
+same auth. It reads all workflows, queues, activities and workers, plus up to 200 current tasks to
+learn which task attributes exist; only attribute names and suggested spellings are returned.
+
+| Finds                                                                      | Certainty                 |
+| -------------------------------------------------------------------------- | ------------------------- |
+| Filters that contradict themselves, or that an earlier filter fully covers | certain                   |
+| Steps after one with no timeout and no `skip_if`                           | certain                   |
+| Steps that clash with their queue (certain) or their filter (possible)     | mixed                     |
+| Unknown queues or activities, filters without steps, no default filter     | certain                   |
+| Queues and steps no worker matches right now                               | certain, but only for now |
+| Unreadable expressions, unprefixed attributes, likely misspellings         | possible                  |
+
+`src/logic.ts` does the reasoning. It stays silent when it can't be sure, so a clean result does not
+prove a workflow is right. A covered filter is only reported if the earlier one has a step with no way
+out, because a task that times out of a filter goes on to the next one that matches
+(https://www.twilio.com/docs/taskrouter/workflow-configuration).
+
 ## How the current step is chosen
 
 1. Walk the matching filter's targets, adding each `timeout`; the task's age picks the step.

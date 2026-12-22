@@ -1,5 +1,5 @@
 import type { Twilio } from 'twilio';
-import type { RoutingData } from './data';
+import type { LintData, RoutingData, Workspace } from './data';
 import { ReportError, selectChannelCandidates } from './report';
 import type { JsonValue } from './types';
 
@@ -35,6 +35,69 @@ function parseJsonObject(text: string | undefined | null): Record<string, JsonVa
   }
 }
 
+/** The parts of a workspace that don't depend on a task. READ-ONLY. */
+export async function fetchWorkspace(
+  client: Twilio,
+  workspaceSid: string,
+  concurrency = 10,
+): Promise<Workspace> {
+  const ws = client.taskrouter.v1.workspaces(workspaceSid);
+  const [queues, activities, workerList] = await Promise.all([
+    ws.taskQueues.list(),
+    ws.activities.list(),
+    ws.workers.list({ pageSize: 100 }), // list() follows pagination to the end
+  ]);
+  // The docs say attributes may be missing from list responses; fetch those workers singly.
+  const workers = await mapLimit(workerList, concurrency, async (w) => {
+    const full =
+      w.attributes === undefined || w.attributes === null ? await ws.workers(w.sid).fetch() : w;
+    return {
+      sid: w.sid,
+      friendlyName: w.friendlyName,
+      activitySid: w.activitySid,
+      activityName: w.activityName,
+      attributes: parseJsonObject(full.attributes),
+    };
+  });
+  return {
+    queues: queues.map((q) => ({
+      sid: q.sid,
+      friendlyName: q.friendlyName,
+      targetWorkers: q.targetWorkers,
+      maxReservedWorkers: q.maxReservedWorkers,
+      taskOrder: q.taskOrder === 'LIFO' ? 'LIFO' : 'FIFO',
+    })),
+    activities: activities.map((a) => ({
+      sid: a.sid,
+      friendlyName: a.friendlyName,
+      available: a.available,
+    })),
+    workers,
+  };
+}
+
+/** How many current tasks the linter reads to learn which task attributes exist. */
+export const LINT_TASK_SAMPLE = 200;
+
+/** Everything the workflow linter needs: all workflows, the workspace, and a sample of tasks. */
+export async function fetchLintData(client: Twilio, workspaceSid: string): Promise<LintData> {
+  const ws = client.taskrouter.v1.workspaces(workspaceSid);
+  const [workspace, workflows, tasks] = await Promise.all([
+    fetchWorkspace(client, workspaceSid),
+    ws.workflows.list(),
+    ws.tasks.list({ limit: LINT_TASK_SAMPLE, pageSize: 100 }),
+  ]);
+  return {
+    ...workspace,
+    workflows: workflows.map((w) => ({
+      sid: w.sid,
+      friendlyName: w.friendlyName,
+      configuration: w.configuration,
+    })),
+    taskAttributes: tasks.map((t) => parseJsonObject(t.attributes)),
+  };
+}
+
 /**
  * Reads everything the report needs from TaskRouter. READ-ONLY: it only fetches and lists.
  * Field names follow the twilio@5 Node SDK (taskrouter v1) and the REST docs:
@@ -57,11 +120,9 @@ export async function fetchRoutingData(
     throw e;
   }
 
-  const [workflow, queues, activities, workerList, pending] = await Promise.all([
+  const [workflow, workspace, pending] = await Promise.all([
     ws.workflows(task.workflowSid).fetch(),
-    ws.taskQueues.list(),
-    ws.activities.list(),
-    ws.workers.list({ pageSize: 100 }), // list() follows pagination to the end
+    fetchWorkspace(client, workspaceSid, concurrency),
     task.taskQueueSid
       ? ws.tasks.list({ taskQueueSid: task.taskQueueSid, assignmentStatus: ['pending'] })
       : Promise.resolve([]),
@@ -73,19 +134,6 @@ export async function fetchRoutingData(
   } catch {
     throw new ReportError('The workflow configuration is not valid JSON.');
   }
-
-  // The docs say attributes may be missing from list responses; fetch those workers singly.
-  const workers = await mapLimit(workerList, concurrency, async (w) => {
-    const full =
-      w.attributes === undefined || w.attributes === null ? await ws.workers(w.sid).fetch() : w;
-    return {
-      sid: w.sid,
-      friendlyName: w.friendlyName,
-      activitySid: w.activitySid,
-      activityName: w.activityName,
-      attributes: parseJsonObject(full.attributes),
-    };
-  });
 
   const partial: Omit<RoutingData, 'workerChannels'> = {
     task: {
@@ -100,19 +148,7 @@ export async function fetchRoutingData(
       queueName: task.taskQueueFriendlyName ?? null,
     },
     workflow: { sid: workflow.sid, friendlyName: workflow.friendlyName, configuration },
-    queues: queues.map((q) => ({
-      sid: q.sid,
-      friendlyName: q.friendlyName,
-      targetWorkers: q.targetWorkers,
-      maxReservedWorkers: q.maxReservedWorkers,
-      taskOrder: q.taskOrder === 'LIFO' ? 'LIFO' : 'FIFO',
-    })),
-    activities: activities.map((a) => ({
-      sid: a.sid,
-      friendlyName: a.friendlyName,
-      available: a.available,
-    })),
-    workers,
+    ...workspace,
     pendingTasks: pending.map((p) => ({
       sid: p.sid,
       priority: p.priority,

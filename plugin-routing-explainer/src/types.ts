@@ -3,6 +3,8 @@ export type {
   ErrorBody,
   FilterTraceEntry,
   JsonValue,
+  LintFinding,
+  LintReport,
   PendingTask,
   PendingTasksResponse,
   QueueFinding,

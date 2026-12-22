@@ -116,7 +116,7 @@ function contains(list: Value, item: Value): boolean {
  * - Arrays: scalar operators are false, except `array != missing`, which is true.
  * - CONTAINS ignores case and reads numbers as text. `==` and ordering are case-sensitive.
  */
-function compare(op: CompareOp, l: Value, r: Value): boolean {
+export function compare(op: CompareOp, l: Value, r: Value): boolean {
   switch (op) {
     case '==':
     case '!=': {

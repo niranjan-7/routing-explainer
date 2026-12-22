@@ -1,5 +1,6 @@
 import type {
   ErrorBody,
+  LintReport,
   PendingTasksResponse,
   RoutingReport,
   TimelineResponse,
@@ -23,6 +24,7 @@ export interface Api {
   verify(taskSid: string, probes: boolean): Promise<VerifyReport>;
   pendingTasks(): Promise<PendingTasksResponse>;
   timeline(taskSid: string): Promise<TimelineResponse>;
+  lint(): Promise<LintReport>;
 }
 
 export interface ApiOptions {
@@ -91,5 +93,6 @@ export function createApi(opts: ApiOptions): Api {
       post<VerifyReport>('routing-verify', { taskSid, ...(probes ? { probes: 'true' } : {}) }),
     pendingTasks: () => post<PendingTasksResponse>('routing-tasks', {}),
     timeline: (taskSid) => post<TimelineResponse>('routing-timeline', { taskSid }),
+    lint: () => post<LintReport>('routing-lint', {}),
   };
 }

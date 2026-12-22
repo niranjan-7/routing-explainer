@@ -225,6 +225,12 @@ existing one instead, with the owner's OK. Every item is then prefixed
 | M4 | `/routing-verify` | Zero disagreements on the seeded workspace |
 | M5 | Flex plugin UI | Supervisor can diagnose all five tasks in the UI |
 | M6 | Timeline (TaskRouter Events), polish, README with GIF, architecture diagram | Deployed to a dev Flex account |
+| M8 | Workflow linter: `/routing-lint` and a "Workflow health" tab | Finds planted mistakes, and calls nothing in the demo workflows a certain error |
+| M9 | "What if" mode: change a worker or the task without saving, compare before and after | Matches a real report once the same change is made live |
+| M10 | Stuck-task overview: waiting tasks grouped by cause | Correct cause for all seeded tasks |
+| M11 | Suggested fix: small changes that would make the task route, tried through "what if" | Every suggestion makes the worker eligible when re-checked |
+| M12 | Finished tasks, rebuilt from TaskRouter Events | Clearly separates recorded facts from guesses |
+| M7 | Last: open-source release and report download (Markdown, JSON, HTML) | History audited, licence added, repo ready to publish |
 
 ## 7. Engineering rules
 

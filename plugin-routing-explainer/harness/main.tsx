@@ -8,7 +8,7 @@ import { Theme } from '@twilio-paste/core/theme';
 import type { Api } from '../src/api';
 import { selectTask } from '../src/selection';
 import { ExplainerView } from '../src/views/ExplainerView';
-import type { RoutingReport } from '../src/types';
+import type { LintReport, RoutingReport } from '../src/types';
 
 let all: Record<string, RoutingReport> = {};
 let keys: string[] = [];
@@ -58,6 +58,7 @@ const api: Api = {
       ],
     };
   },
+  lint: async () => (await fetch('lint.json')).json() as Promise<LintReport>,
   verify: async () => {
     throw new Error('Verify needs a live TaskRouter workspace; not available in the harness.');
   },

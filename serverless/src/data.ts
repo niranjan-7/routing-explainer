@@ -1,5 +1,16 @@
 import type { JsonValue } from './types';
 
+/** The parts of a workspace that don't depend on a task. */
+export type Workspace = Pick<RoutingData, 'queues' | 'activities' | 'workers'>;
+
+/** Everything the workflow linter needs, already fetched. */
+export interface LintData extends Workspace {
+  /** `configuration` is the raw JSON text: broken JSON is something to report, not to throw on. */
+  workflows: { sid: string; friendlyName: string; configuration: string }[];
+  /** Attributes of a sample of current tasks. */
+  taskAttributes: Record<string, JsonValue>[];
+}
+
 /** Everything the report builder needs, already fetched. Pure data: no Twilio types. */
 export interface RoutingData {
   task: {

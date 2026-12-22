@@ -6,12 +6,14 @@
  *   npm run check:live -w scripts                # all scenarios
  *   npm run check:live -w scripts -- escalation   # only the named scenarios
  *   npm run check:live -w scripts -- --probes    # also settle the behaviours the docs leave open
+ *   npm run check:live -w scripts -- --lint      # only print what the workflow linter finds
  *   npm run check:live -w scripts -- --save      # write the reports to plugin harness/dist
  */
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { fetchRoutingData } from '../serverless/src/fetch';
+import { fetchLintData, fetchRoutingData } from '../serverless/src/fetch';
 import { handleRoutingTimeline, type HandlerDeps } from '../serverless/src/handler';
+import { lint } from '../serverless/src/lint';
 import { buildReport } from '../serverless/src/report';
 import { twilioWorkerLister } from '../serverless/src/twilio-lister';
 import type { RoutingReport, TimelineResponse, VerifyReport } from '../serverless/src/types';
@@ -86,6 +88,20 @@ async function main(): Promise<void> {
     ? live.friendlyName.startsWith(SHARED_PREFIX)
     : live.friendlyName === state.friendlyName && live.friendlyName.startsWith(DEMO_PREFIX);
   if (!ours) throw new Error(`Refusing: "${live.friendlyName}" was not created by the seed.`);
+
+  if (args.has('--lint')) {
+    const r = lint(await fetchLintData(client, state.workspaceSid));
+    for (const f of r.findings) {
+      const where = [f.workflow?.friendlyName, f.location].filter(Boolean).join(' > ');
+      console.log(`${f.severity} (${f.certainty}) ${f.rule}: ${where}\n     ${f.message}`);
+      if (f.expression) console.log(`     ${f.expression}`);
+      if (f.hint) console.log(`     ${f.hint}`);
+    }
+    console.log(
+      `${r.findings.length} findings in ${r.workflowCount} workflows, ${r.queueCount} queues, ${r.workerCount} workers, ${r.taskSampleCount} tasks.`,
+    );
+    return;
+  }
 
   const lister = twilioWorkerLister(client, state.workspaceSid);
   const deps: HandlerDeps = {

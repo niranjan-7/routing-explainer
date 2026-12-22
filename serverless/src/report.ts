@@ -23,23 +23,23 @@ import type {
 
 export class ReportError extends Error {}
 
-interface RawTarget {
+export interface RawTarget {
   queue?: string;
   expression?: string;
   skip_if?: string;
   timeout?: number;
 }
-interface RawFilter {
+export interface RawFilter {
   filter_friendly_name?: string;
   expression?: string;
   targets?: RawTarget[];
 }
-interface RawConfig {
+export interface RawConfig {
   task_routing?: { filters?: RawFilter[]; default_filter?: RawTarget };
 }
 
 type Parsed = { ast: Ast } | { error: string };
-const tryParse = (expr: string): Parsed => {
+export const tryParse = (expr: string): Parsed => {
   try {
     return { ast: parse(expr) };
   } catch (e) {
@@ -540,7 +540,7 @@ function buildVerdict(
 // ---------------------------------------------------------------------------------------------
 // Privacy: only attributes referenced by the expressions leave the Function.
 
-type Path = (string | number)[];
+export type Path = (string | number)[];
 
 function collectIdentifiers(ast: Ast, out: Path[]): void {
   switch (ast.type) {

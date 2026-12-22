@@ -1,10 +1,12 @@
 import type { Twilio } from 'twilio';
-import { fetchRoutingData } from './fetch';
+import { fetchLintData, fetchRoutingData } from './fetch';
+import { lint } from './lint';
 import { buildReport, ReportError } from './report';
 import { twilioWorkerLister } from './twilio-lister';
 import { buildTimeline, type RawEvent } from './timeline';
 import type {
   ErrorBody,
+  LintReport,
   PendingTasksResponse,
   RoutingReport,
   TimelineResponse,
@@ -141,6 +143,21 @@ export async function handleRoutingVerify(
     return { status: 200, body };
   } catch (e) {
     return mapError(e, 'routing-verify');
+  }
+}
+
+/** Problems in the workspace's workflows and queues. Read-only, same auth as the report. */
+export async function handleRoutingLint(
+  event: Event,
+  deps: HandlerDeps,
+): Promise<HandlerResponse<LintReport>> {
+  const denied = await authorize(event, deps, false);
+  if (denied) return denied;
+  try {
+    const data = await fetchLintData(deps.client, deps.workspaceSid);
+    return { status: 200, body: lint(data, deps.now?.()) };
+  } catch (e) {
+    return mapError(e, 'routing-lint');
   }
 }
 

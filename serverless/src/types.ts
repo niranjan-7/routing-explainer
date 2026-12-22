@@ -205,3 +205,51 @@ export interface TimelineResponse {
   /** Events older than TaskRouter's 30 day retention, or past our cap, are not shown. */
   note: string | null;
 }
+
+// ---------------------------------------------------------------------------------------------
+// /routing-lint: problems in the workflows and queues themselves, without looking at one task
+
+export type LintRule =
+  | 'invalid_config'
+  | 'broken_expression'
+  | 'unknown_queue'
+  | 'unknown_activity'
+  | 'unknown_skip_variable'
+  | 'filter_never_matches'
+  | 'filter_never_reached'
+  | 'filter_without_steps'
+  | 'step_never_reached'
+  | 'step_never_matches'
+  | 'step_no_workers'
+  | 'queue_no_workers'
+  | 'missing_default_filter'
+  | 'unprefixed_attribute'
+  | 'unknown_worker_attribute'
+  | 'unknown_worker_value'
+  | 'unknown_task_attribute';
+
+export interface LintFinding {
+  rule: LintRule;
+  severity: 'error' | 'warning' | 'info';
+  /** 'possible' findings are educated guesses, e.g. a likely misspelling. */
+  certainty: 'certain' | 'possible';
+  /** Null for a queue that is checked on its own. */
+  workflow: { sid: string; friendlyName: string } | null;
+  /** Where in the workflow or queue, e.g. `Filter "Billing", step 2`. */
+  location: string;
+  message: string;
+  /** What to look at or change. */
+  hint: string | null;
+  expression: string | null;
+}
+
+export interface LintReport {
+  generatedAt: string;
+  workflowCount: number;
+  queueCount: number;
+  workerCount: number;
+  /** Current tasks whose attribute names were compared with the filters. */
+  taskSampleCount: number;
+  /** Most serious first. */
+  findings: LintFinding[];
+}

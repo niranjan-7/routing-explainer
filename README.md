@@ -1,15 +1,29 @@
 # Routing Explainer
 
-A Twilio Flex supervisor plugin that answers "why isn't this task routing?". Pick a waiting task and
-see which workflow filter matched, which routing step it is in, and for every worker the exact
-reason they can or cannot take it (failed expression clause with actual values, activity, channel
-capacity), plus a plain-English verdict, a timeline of TaskRouter events, and a Verify button that
-cross-checks our evaluator against TaskRouter's own. A "Workflow health" tab finds mistakes in the
-workflows and queues themselves, before a task gets stuck, and "What if" shows whether a change to a worker or the task would help,
-without saving anything. It can also suggest such changes. "Finished tasks" shows who a task went to and why, up to 30 days
-back. "Stuck tasks" groups everything that is waiting by cause.
+**Why isn't this task routing?** A Twilio Flex plugin for supervisors that answers in one click.
 
-> Status: deployed to a dev Flex account and working there. Demo GIF: not recorded yet.
+![Finding out why a task is stuck, trying a fix, and seeing who took a finished task](docs/demo.gif)
+
+| Tab                 | What it tells you                                                                                                                                                              |
+| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| **Explain a task**  | Which filter matched, which step the task is on, and for every worker the exact reason they can or can't take it. Suggests fixes, and lets you try changes without saving them |
+| **Stuck tasks**     | Everything that is waiting, grouped by cause                                                                                                                                   |
+| **Finished tasks**  | Who a task went to and why, up to about 30 days back, with the rules as they were then                                                                                         |
+| **Workflow health** | Mistakes in workflows and queues: rules that never match, steps never reached, likely misspellings                                                                             |
+
+- **It only reads.** Nothing in TaskRouter is ever changed.
+- **You can check it.** "Verify" asks TaskRouter the same questions and shows any disagreement.
+- **It says when it is guessing.**
+- **Reports download** as Markdown, HTML or JSON, without worker names unless you want them.
+
+## Get started
+
+```
+npm ci
+npm run harness -w plugin-routing-explainer    # sample data, no Twilio account: http://localhost:5177
+```
+
+To use it in your Flex account, follow **[docs/SETUP.md](docs/SETUP.md)**.
 
 ## Architecture
 
@@ -23,38 +37,37 @@ flowchart LR
   SEED[scripts/seed-demo.ts] -- creates and only touches --> W[(Demo workspace)]
 ```
 
-| Path                        | What                                                                                                                                                                                               |
-| --------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `packages/expr`             | Pure TS TaskRouter expression engine with traces and failure explanations                                                                                                                          |
-| `scripts/`                  | `seed-demo.ts`: builds a demo workspace with ten stuck-task scenarios                                                                                                                              |
-| `serverless/`               | Functions: `routing-report`, `routing-verify`, `routing-tasks`, `routing-timeline`, `routing-lint`, `routing-whatif`, `routing-overview`, `routing-suggest`, `routing-finished`, `routing-history` |
-| `plugin-routing-explainer/` | Flex UI 2.x plugin (Paste) and a no-Flex browser harness                                                                                                                                           |
+| Path                        | What                                                                      |
+| --------------------------- | ------------------------------------------------------------------------- |
+| `packages/expr`             | Pure TS TaskRouter expression engine with traces and failure explanations |
+| `scripts/`                  | `seed-demo.ts`: builds a demo workspace with ten stuck-task scenarios     |
+| `serverless/`               | Twilio Functions: read TaskRouter and do the reasoning                    |
+| `plugin-routing-explainer/` | Flex UI 2.x plugin (Paste) and a no-Flex browser harness                  |
 
-## Try it
+Details: [expression language](packages/expr/README.md), [Functions](serverless/README.md),
+[plugin](plugin-routing-explainer/README.md), [demo tasks](scripts/README.md).
 
-```
-npm install
-npm test                                              # offline
-npm run harness -w plugin-routing-explainer           # UI on fake-but-real report data
-```
+## What has been checked
 
-Against a live **dev** Flex account only (never real customer data): set `serverless/.env` from
-`.env.example`, seed the demo (`scripts/README.md`; a Flex account
-needs `--into-workspace`), then follow `serverless/README.md` to deploy the
-Functions and `plugin-routing-explainer/README.md` to build and release the plugin.
+On a development Flex account in December 2026:
 
-## Verified live (2026-12-22, dev Flex account, Flex UI 2.19)
+- all ten demo tasks get the right answer, and Verify agrees with TaskRouter on every check;
+- "What if" predictions match the report after the same change was really made;
+- every tab works in hosted Flex UI 2.17.
 
-- All ten seeded scenarios show the expected verdict, and the evaluator agrees with TaskRouter on
-  every Verify check. The rules learned on the way are in `packages/expr/README.md`.
-- The plugin runs inside Flex (`npm start`) with the Functions running locally: task list, report,
-  worker table, timeline, Verify, and the button in the Teams view.
-- Deployed Functions and the released plugin work in hosted Flex UI 2.17: task list, report, timeline
-  and Verify.
+Not checked: large, busy accounts; access as a `supervisor` (only as `admin`); the button on an
+agent's own task. Some expression rules are undocumented and were learned by testing; they are
+listed in [the expression README](packages/expr/README.md).
 
-## Not verified
+## Known limits
 
-- The button on an agent's own task canvas, and access as a `supervisor` (tested as `admin`).
-- Undocumented expression rules were observed through the Workers filter; the `looseTypes` scenario
-  confirms the main ones in a workflow filter and a routing step, not all of them.
-- Verify can hit TaskRouter's rate limit on expression queries if it is run repeatedly.
+- How busy a worker was in the past is not recorded, so "Finished tasks" can't show it.
+- "What if" shows who could take a task, not whom TaskRouter would pick.
+- "Stuck tasks" covers the 200 oldest waiting tasks.
+- "Verify" can hit TaskRouter's rate limit if used many times in a row.
+
+## Contributing
+
+See [CONTRIBUTING.md](CONTRIBUTING.md), and [SECURITY.md](SECURITY.md) for security problems.
+
+[MIT licence](LICENSE). Not made or endorsed by Twilio; Twilio and Flex are Twilio's trademarks.

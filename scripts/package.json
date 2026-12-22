@@ -2,6 +2,7 @@
   "name": "@routing-explainer/scripts",
   "version": "0.0.0",
   "private": true,
+  "license": "MIT",
   "description": "Demo workspace seed/teardown for Routing Explainer",
   "scripts": {
     "typecheck": "tsc -p tsconfig.json --noEmit",

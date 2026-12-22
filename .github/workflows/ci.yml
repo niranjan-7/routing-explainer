@@ -1,5 +1,8 @@
 name: CI
 
+permissions:
+  contents: read
+
 on:
   push:
     branches: [main]
@@ -19,3 +22,6 @@ jobs:
       - run: npm run format:check
       - run: npm run typecheck
       - run: npm test
+      # The Flex build is the easiest part to break without noticing.
+      - run: npm run build -w serverless
+      - run: npm run build -w plugin-routing-explainer

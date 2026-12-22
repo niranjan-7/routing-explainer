@@ -2,6 +2,7 @@
   "name": "@routing-explainer/serverless",
   "version": "0.0.0",
   "private": true,
+  "license": "MIT",
   "description": "Twilio Functions for Routing Explainer (/routing-report, /routing-verify)",
   "scripts": {
     "build": "esbuild functions/*.ts --bundle --platform=node --target=node18 --outdir=dist/functions",

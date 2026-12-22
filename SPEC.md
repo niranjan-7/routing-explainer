@@ -1,5 +1,7 @@
 # Routing Explainer — Twilio Flex Supervisor Plugin
 
+> The original design. [README.md](README.md) describes what was built.
+
 > "Why isn't this task routing?" — answered in one click.
 
 ## 1. Problem

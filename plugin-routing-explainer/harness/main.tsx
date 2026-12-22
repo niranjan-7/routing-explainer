@@ -7,6 +7,7 @@ import { render } from 'react-dom';
 import { Theme } from '@twilio-paste/core/theme';
 import type { ScenarioKey } from '../../scripts/lib/demo-plan';
 import { suggest } from '../../serverless/src/suggest';
+import { buildTimeline } from '../../serverless/src/timeline';
 import { whatIf } from '../../serverless/src/whatif';
 import { dataFor } from '../../serverless/test/fixtures';
 import { buildHistory, readStory } from '../../serverless/src/history';
@@ -41,6 +42,7 @@ const api: Api = {
     return r;
   },
   timeline: async (sid) => {
+    if (sid === TASK) return { generatedAt: '', note: null, events: buildTimeline(ACCEPTED) };
     const r = bySid().get(sid) ?? Object.values(all)[0]!;
     const t0 = Date.parse('2026-12-04T10:00:00Z');
     const at = (s: number) => new Date(t0 + s * 1000).toISOString();

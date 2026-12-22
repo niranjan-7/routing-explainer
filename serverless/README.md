@@ -153,12 +153,9 @@ On a very busy workspace these lists are cut at 1000 events each, and more worke
    filter; live TaskRouter does not (tested 2026-12-22 with adjacent filters that both match).
 4. TaskRouter's own queue for the task wins if it disagrees, with a warning in the report.
 
-## Unverified (needs a live run)
+## Unverified
 
 - Whether `workers.available` in `skip_if` counts workers whose activity has `available=true` or
   only the activity literally named "Available" (we use `available=true`).
-- Whether worker list responses include attributes (the docs say they may not; we fall back to a
-  per-worker fetch).
-- Field names are checked against the twilio@5 SDK types, but nothing has run against live TaskRouter.
-- Events-based confirmation of the current queue is not used: `task.taskQueueSid` serves that
-  purpose for now. The Events timeline is M6.
+- Whether worker lists can really come back without attributes, as the docs say. We fall back to
+  fetching such workers one by one, but have not seen it happen.

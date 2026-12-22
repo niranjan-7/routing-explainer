@@ -1,4 +1,4 @@
-# Demo seed script (M2)
+# Demo tasks and live checks
 
 Creates a **separate** TaskRouter workspace (`routing_explainer_demo_<timestamp>`) with five tasks,
 each stuck for a different reason. It never touches an existing workspace.

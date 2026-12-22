@@ -1,6 +1,7 @@
 {
   "name": "routing-explainer",
   "private": true,
+  "license": "MIT",
   "version": "0.0.0",
   "description": "Twilio Flex supervisor plugin that explains why a TaskRouter task isn't routing",
   "engines": {

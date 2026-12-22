@@ -1,4 +1,4 @@
-# Routing Explainer plugin (M5)
+# Routing Explainer plugin
 
 A Flex UI 2.x plugin (Twilio Paste only) for supervisors and admins: pick a waiting task or paste a
 task SID, and see why it is not routing. All TaskRouter calls go through the Functions in
@@ -8,6 +8,11 @@ task SID, and see why it is not routing. All TaskRouter calls go through the Fun
 
 - A **Routing Explainer** side-nav item with the explainer view (verdict, task summary, filter
   trace, routing steps, worker matrix, "Verify against TaskRouter" panel, waiting-task list).
+- Tabs for **stuck tasks**, **finished tasks** and **workflow health**, and under a waiting task
+  **What if** with suggested fixes.
+- **Download** of a report or history (`src/export.ts`): Markdown, HTML or JSON, made in the browser.
+  Worker names and SIDs are replaced everywhere, also inside clauses and attributes, unless you
+  untick "Hide worker names". Other task attributes are kept.
 - A **Timeline** of the task's TaskRouter events (`/routing-timeline`).
 - A **Why isn't this routing?** button on the task canvas header (agent view and Teams view).
 - Nothing at all for users without the `supervisor` or `admin` role (the Functions check again).

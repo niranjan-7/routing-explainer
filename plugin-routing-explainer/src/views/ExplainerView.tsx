@@ -10,6 +10,7 @@ import { Spinner } from '@twilio-paste/core/spinner';
 import { Tab, TabList, TabPanel, TabPanels, Tabs, useTabState } from '@twilio-paste/core/tabs';
 import { Text } from '@twilio-paste/core/text';
 import { ApiError, type Api } from '../api';
+import { DownloadReport } from '../components/DownloadReport';
 import { FilterTrace } from '../components/FilterTrace';
 import { FinishedTasks } from '../components/FinishedTasks';
 import { History } from '../components/History';
@@ -197,6 +198,7 @@ export const ExplainerView: React.FC<{ api: Api }> = ({ api }) => {
               )}
               {state.kind === 'history' && (
                 <Box display="flex" flexDirection="column" rowGap="space70">
+                  <DownloadReport of={{ kind: 'history', data: state.history }} />
                   <History history={state.history} />
                   <Timeline api={api} taskSid={state.history.task.sid} />
                 </Box>
@@ -204,6 +206,7 @@ export const ExplainerView: React.FC<{ api: Api }> = ({ api }) => {
               {state.kind === 'done' && (
                 <Box display="flex" flexDirection="column" rowGap="space70" data-testid="report">
                   <VerdictBanner report={state.report} />
+                  <DownloadReport of={{ kind: 'report', data: state.report }} />
                   <TaskSummary report={state.report} />
                   <FilterTrace entries={state.report.filterTrace} />
                   <TargetTrace targets={state.report.targetTrace} queues={state.report.queues} />

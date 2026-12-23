@@ -237,6 +237,7 @@ existing one instead, with the owner's OK. Every item is then prefixed
 | M14 | Try a workflow change. Edit a filter or step on screen and see which waiting tasks would route differently, before saving it in Twilio. Nothing is written to TaskRouter | Predictions match real reports once the same change is made to a demo workflow |
 | M15 | "Try a change" on past tasks: the same edit against tasks of the last 1, 7 or 29 days, from TaskRouter Events | First steps match those TaskRouter recorded for past demo tasks |
 | M16 | Skill gaps: what tasks of the last 1, 7 or 29 days needed, against the workers there are | Worker counts match TaskRouter's own worker filter |
+| M17 | Workflow map: a workflow as a picture, with the tasks waiting at each step | Tasks and workers per queue match TaskRouter's own lists |
 
 ## 7. Engineering rules
 

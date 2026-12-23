@@ -26,6 +26,7 @@ import { VerifyPanel } from '../components/VerifyPanel';
 import { WhatIfPanel } from '../components/WhatIfPanel';
 import { WorkerMatrix } from '../components/WorkerMatrix';
 import { WorkflowHealth } from '../components/WorkflowHealth';
+import { WorkflowMap } from '../components/WorkflowMap';
 import { useSelectedTask } from '../selection';
 import type { HistoryResponse, RoutingReport } from '../types';
 
@@ -42,6 +43,7 @@ const EXPLAIN_TAB = 'routing-explainer-explain';
 const OVERVIEW_TAB = 'routing-explainer-overview';
 const FINISHED_TAB = 'routing-explainer-finished';
 const HEALTH_TAB = 'routing-explainer-health';
+const MAP_TAB = 'routing-explainer-map';
 const GAPS_TAB = 'routing-explainer-gaps';
 const TRY_TAB = 'routing-explainer-try';
 const SID = /^WT[0-9a-fA-F]{32}$/;
@@ -122,6 +124,7 @@ export const ExplainerView: React.FC<{ api: Api }> = ({ api }) => {
             <Tab id={EXPLAIN_TAB}>Explain a task</Tab>
             <Tab id={OVERVIEW_TAB}>Stuck tasks</Tab>
             <Tab id={FINISHED_TAB}>Finished tasks</Tab>
+            <Tab id={MAP_TAB}>Workflow map</Tab>
             <Tab id={HEALTH_TAB}>Workflow health</Tab>
             <Tab id={GAPS_TAB}>Skill gaps</Tab>
             <Tab id={TRY_TAB}>Try a change</Tab>
@@ -250,6 +253,9 @@ export const ExplainerView: React.FC<{ api: Api }> = ({ api }) => {
                   void explain(sid);
                 }}
               />
+            </TabPanel>
+            <TabPanel tabId={MAP_TAB}>
+              <WorkflowMap api={api} active={tabs.selectedId === MAP_TAB} />
             </TabPanel>
             <TabPanel tabId={HEALTH_TAB}>
               <WorkflowHealth api={api} active={tabs.selectedId === HEALTH_TAB} />

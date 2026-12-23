@@ -8,6 +8,7 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fetchOverviewData } from '../serverless/src/fetch';
+import { workflowMap } from '../serverless/src/map';
 import { fetchPast, follower } from '../serverless/src/trypast';
 import { tryCandidates, tryWorkflow, type Trial } from '../serverless/src/tryworkflow';
 import type { WorkflowConfiguration } from './lib/demo-plan';
@@ -86,6 +87,31 @@ async function main(): Promise<void> {
       workflowSid: workflow.sid,
       candidates: (d) => tryCandidates(d, trial),
     });
+    // The map: tasks per queue and queue members, against TaskRouter's own lists.
+    const map = workflowMap(data, workflow.sid);
+    const live = (await ws.tasks.list({ workflowSid: workflow.sid })).filter((t) =>
+      ['pending', 'reserved'].includes(t.assignmentStatus),
+    );
+    for (const queueSid of new Set(Object.values(q))) {
+      const { friendlyName: name } = await ws.taskQueues(queueSid).fetch();
+      const steps = map.filters.flatMap((f) => f.steps).filter((s) => s.queueName === name);
+      if (steps.length === 0) continue; // a queue of the other demo workflow
+      const [members, free] = await Promise.all([
+        ws.workers.list({ taskQueueSid: queueSid }),
+        ws.workers.list({ taskQueueSid: queueSid, available: 'true' }),
+      ]);
+      const ours = [
+        steps.reduce((n, s) => n + s.waiting, 0),
+        steps[0]?.workers,
+        steps[0]?.availableWorkers,
+      ];
+      const theirs = [
+        live.filter((t) => t.taskQueueSid === queueSid).length,
+        members.length,
+        free.length,
+      ];
+      check(`map, ${name}: waiting/workers/available`, ours.join('/'), theirs.join('/'));
+    }
     const result = tryWorkflow(data, trial);
     const predicted = (key: string) => {
       const t = result.tasks.find((x) => x.sid === old.get(key));

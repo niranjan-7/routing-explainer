@@ -9,9 +9,12 @@
 | **Explain a task**  | Which filter matched, which step the task is on, and for every worker the exact reason they can or can't take it. Suggests fixes, and lets you try changes without saving them |
 | **Stuck tasks**     | Everything that is waiting, grouped by cause                                                                                                                                   |
 | **Finished tasks**  | Who a task went to and why, up to about 30 days back, with the rules as they were then                                                                                         |
+| **Workflow map**    | A workflow drawn as a picture, with the tasks waiting at each step                                                                                                             |
 | **Workflow health** | Mistakes in workflows and queues: rules that never match, steps never reached, likely misspellings                                                                             |
 | **Skill gaps**      | Which skills your tasks of the last days asked for that few or no workers have, and which tasks nobody can take                                                                |
 | **Try a change**    | Edit a copy of a workflow and see which waiting tasks, or tasks from the last 29 days, would go somewhere else, before you save it in Twilio                                   |
+
+![A workflow drawn as rows of filters and steps, with waiting tasks marked](docs/workflow-map.png)
 
 - **It only reads.** Nothing in TaskRouter is ever changed.
 - **You can check it.** "Verify" asks TaskRouter the same questions and shows any disagreement.
@@ -117,7 +120,8 @@ On a development Flex account in December 2026:
   first step it had recorded;
 - "Skill gaps" counts the same workers as TaskRouter's own worker filter, for all 23 rules and skills in
   the demo tasks;
-- every tab works in hosted Flex UI 2.17.
+- "Workflow map" shows the same waiting tasks, workers and available workers per queue as TaskRouter;
+- every tab works in hosted Flex UI 2.17, except "Workflow map", which was only run on sample data.
 
 Not checked: large, busy accounts; access as a `supervisor` (only as `admin`); the button on an
 agent's own task. Some expression rules are undocumented and were learned by testing; they are

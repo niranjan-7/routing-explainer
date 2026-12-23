@@ -31,6 +31,7 @@ export function fakeApi(over: Partial<Api> = {}): Api {
     tryWorkflow: jest.fn().mockRejectedValue(new Error('tryWorkflow not stubbed')),
     tryPast: jest.fn().mockRejectedValue(new Error('tryPast not stubbed')),
     gaps: jest.fn().mockRejectedValue(new Error('gaps not stubbed')),
+    map: jest.fn().mockRejectedValue(new Error('map not stubbed')),
     history: jest.fn().mockRejectedValue(new Error('history not stubbed')),
     ...over,
   } as Api;

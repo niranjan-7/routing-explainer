@@ -9,6 +9,7 @@ import type { ScenarioKey } from '../../scripts/lib/demo-plan';
 import { suggest } from '../../serverless/src/suggest';
 import { buildTimeline } from '../../serverless/src/timeline';
 import { whatIf } from '../../serverless/src/whatif';
+import { workflowMap } from '../../serverless/src/map';
 import { gaps } from '../../serverless/src/gaps';
 import { tryPast } from '../../serverless/src/trypast';
 import { tryWorkflow } from '../../serverless/src/tryworkflow';
@@ -132,6 +133,7 @@ const api: Api = {
     const r = tryWorkflow(d, { workflowSid, configuration });
     return { ...r, tasks: r.tasks.map((t) => ({ ...t, sid: sidOf(t.sid.replace('WT_', '')) })) };
   },
+  map: async (sid) => workflowMap(demoOverview(), sid),
   gaps: async (days) => {
     const d = demoOverview();
     const tasks = Array.from({ length: days * 40 }, (_x, i) => {

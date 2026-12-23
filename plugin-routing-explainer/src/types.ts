@@ -14,6 +14,8 @@ export type {
   JsonValue,
   LintFinding,
   LintReport,
+  MapFilter,
+  MapStep,
   OfferResult,
   OverviewResponse,
   OverviewTask,
@@ -45,5 +47,6 @@ export type {
   WorkerCell,
   WorkerChange,
   WorkerRow,
+  WorkflowMapResponse,
   WorkflowsResponse,
 } from '../../serverless/src/types';

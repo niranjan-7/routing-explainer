@@ -4,11 +4,12 @@ import { fetchGaps, gaps } from './gaps';
 import { fetchFinished, fetchHistory } from './history-fetch';
 import { lint } from './lint';
 import { overview } from './overview';
+import { workflowMap } from './map';
 import { buildReport, ReportError } from './report';
 import { BadChanges, parseChanges, whatIf, whatIfCandidates } from './whatif';
 import { suggest, suggestCandidates } from './suggest';
 import { fetchPast, parseDays, tryPast } from './trypast';
-import { parseTrial, tryCandidates, tryWorkflow } from './tryworkflow';
+import { parseTrial, parseWorkflowSid, tryCandidates, tryWorkflow } from './tryworkflow';
 import { twilioWorkerLister } from './twilio-lister';
 import { buildTimeline, type RawEvent } from './timeline';
 import type {
@@ -26,6 +27,7 @@ import type {
   TryWorkflowResponse,
   VerifyReport,
   WhatIfResponse,
+  WorkflowMapResponse,
   WorkflowsResponse,
 } from './types';
 import { verifyTask, type WorkerLister } from './verify';
@@ -318,6 +320,22 @@ export async function handleRoutingGaps(
     return { status: 200, body: gaps(data, days, now) };
   } catch (e) {
     return mapError(e, 'routing-gaps');
+  }
+}
+
+/** One workflow with the tasks waiting at each step. Read-only, same auth as the report. */
+export async function handleRoutingMap(
+  event: Event,
+  deps: HandlerDeps,
+): Promise<HandlerResponse<WorkflowMapResponse>> {
+  const denied = await authorize(event, deps, false);
+  if (denied) return denied;
+  try {
+    const workflowSid = parseWorkflowSid(event.workflowSid);
+    const data = await fetchOverviewData(deps.client, deps.workspaceSid, 10, { workflowSid });
+    return { status: 200, body: workflowMap(data, workflowSid, deps.now?.()) };
+  } catch (e) {
+    return mapError(e, 'routing-map');
   }
 }
 

@@ -29,9 +29,13 @@ export interface Trial {
 
 const MAX_LENGTH = 200_000;
 
+export function parseWorkflowSid(text: string | undefined): string {
+  if (!/^WW[0-9a-fA-F]{32}$/.test(text ?? '')) throw new BadChanges('Choose a workflow.');
+  return text as string;
+}
+
 export function parseTrial(workflowSid?: string, configuration?: string): Trial {
-  if (!/^WW[0-9a-fA-F]{32}$/.test(workflowSid ?? ''))
-    throw new BadChanges('Choose the workflow to try a change on.');
+  const sid = parseWorkflowSid(workflowSid);
   if (!configuration) throw new BadChanges('Change something in the workflow first.');
   if (configuration.length > MAX_LENGTH) throw new BadChanges('This workflow is too large to try.');
   let routing: unknown;
@@ -44,7 +48,7 @@ export function parseTrial(workflowSid?: string, configuration?: string): Trial 
     throw new BadChanges(
       'The edited workflow is not readable. Undo the last change and try again.',
     );
-  return { workflowSid: workflowSid as string, configuration };
+  return { workflowSid: sid, configuration };
 }
 
 /** The same tasks as if they entered the workflow this moment, under the old and the new rules. */

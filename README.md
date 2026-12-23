@@ -121,7 +121,8 @@ On a development Flex account in December 2026:
 - "Skill gaps" counts the same workers as TaskRouter's own worker filter, for all 23 rules and skills in
   the demo tasks;
 - "Workflow map" shows the same waiting tasks, workers and available workers per queue as TaskRouter;
-- every tab works in hosted Flex UI 2.17, but alerts were not tried there yet.
+- every tab works in hosted Flex UI 2.17, and so do alerts. Their browser
+  notification was not tried.
 
 Not checked: large, busy accounts; access as a `supervisor` (only as `admin`); the button on an
 agent's own task. Some expression rules are undocumented and were learned by testing; they are

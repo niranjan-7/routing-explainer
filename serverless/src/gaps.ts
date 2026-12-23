@@ -160,7 +160,25 @@ export function gaps(
     group: Omit<GapGroup, 'tasks' | 'canceled' | 'exampleSid'>;
   }
   const answers = new Map<string, Answer>();
-  const demand = new Map<string, Need & { tasks: number }>();
+  const demand = new Map<string, SkillDemand>();
+  const keys = new Map<string, string>();
+  /**
+   * Rules may write a number as text: `level >= "4"`. That can mean something else for workers whose
+   * own value is text, so the two count as one skill only if the same workers have both.
+   */
+  const demandKey = (need: Need): string => {
+    const written = JSON.stringify(need);
+    let key = keys.get(written);
+    if (!key) {
+      const { attribute, op, value } = need;
+      const holders = contexts.flatMap((w, i) => (has(w, need) ? [i] : []));
+      const shown = Array.isArray(value) ? value.map(String) : String(value);
+      key = JSON.stringify([attribute, op, shown, holders]);
+      keys.set(written, key);
+      if (!demand.has(key)) demand.set(key, { ...need, tasks: 0, workers: holders.length });
+    }
+    return key;
+  };
   const groups = new Map<string, GapGroup>();
   /** Null if the workflow can't be read. */
   const flows = new Map(
@@ -183,7 +201,7 @@ export function gaps(
   const work = (flow: NonNullable<ReturnType<typeof flows.get>>, task: PastTask): Answer => {
     const { route, steps, matching } = flow.follow(task.attributes);
     const workers = [...new Set(matching.flat())];
-    const needs = new Map<string, Need>();
+    const needs = new Set<string>();
     for (const s of steps) {
       for (const [text, bare] of [
         [s.queueTargetWorkers, 'worker'],
@@ -191,10 +209,9 @@ export function gaps(
       ] as const) {
         const p = text ? tryParse(text) : null;
         if (!p || 'error' in p) continue;
-        for (const n of needsOf(p.ast, bare, task.attributes)) needs.set(JSON.stringify(n), n);
+        for (const n of needsOf(p.ast, bare, task.attributes)) needs.add(demandKey(n));
       }
     }
-    for (const [key, n] of needs) if (!demand.has(key)) demand.set(key, { ...n, tasks: 0 });
     const group = {
       workflowName: flow.name,
       filterName: route.filterName,
@@ -205,7 +222,7 @@ export function gaps(
       })),
       workers: workers.map((sid) => names.get(sid) ?? sid).sort(),
     };
-    return { needs: [...needs.keys()], reach: workers.length, key: JSON.stringify(group), group };
+    return { needs: [...needs], reach: workers.length, key: JSON.stringify(group), group };
   };
 
   const reach = { nobody: 0, one: 0, two: 0 };
@@ -250,9 +267,9 @@ export function gaps(
   const few = [...groups.values()].sort(
     (a, b) => a.workers.length - b.workers.length || b.tasks - a.tasks,
   );
-  const skills = [...demand.values()]
-    .map((d): SkillDemand => ({ ...d, workers: contexts.filter((w) => has(w, d)).length }))
-    .sort((a, b) => b.tasks / b.workers - a.tasks / a.workers || b.tasks - a.tasks);
+  const skills = [...demand.values()].sort(
+    (a, b) => b.tasks / b.workers - a.tasks / a.workers || b.tasks - a.tasks,
+  );
   return {
     generatedAt: now.toISOString(),
     days,

@@ -79,6 +79,17 @@ describe('gaps', () => {
     expect(r.skills.find((s) => s.attribute === 'level')).toMatchObject({ op: '>=', value: 4 });
   });
 
+  it('lists a number written as text once, unless other workers have it', () => {
+    const d = data({ gold: 3 });
+    const config = JSON.parse(d.workflows[0]!.configuration);
+    config.task_routing.filters[2].targets[1].expression = 'worker.level >= "4"';
+    d.workflows[0]!.configuration = JSON.stringify(config);
+    const levels = () => gaps(d, 7, NOW).skills.filter((s) => s.attribute === 'level');
+    expect(levels()).toMatchObject([{ tasks: 3, workers: 2 }]); // each task once
+    d.workers[0]!.attributes.level = '10'; // text: "10" comes before "4", the number 10 does not
+    expect(levels().map((s) => s.workers)).toEqual([2, 3]);
+  });
+
   it('does not depend on who is available', () => {
     const d = data({ gold: 1, other: 1 });
     const off = { ...d, workers: d.workers.map((w) => ({ ...w, activitySid: 'WA_off' })) };

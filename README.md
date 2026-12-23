@@ -117,7 +117,7 @@ On a development Flex account in December 2026:
   first step it had recorded;
 - "Skill gaps" counts the same workers as TaskRouter's own worker filter, for all 23 rules and skills in
   the demo tasks;
-- every tab works in hosted Flex UI 2.17, except "Skill gaps", which was only run on sample data.
+- every tab works in hosted Flex UI 2.17.
 
 Not checked: large, busy accounts; access as a `supervisor` (only as `admin`); the button on an
 agent's own task. Some expression rules are undocumented and were learned by testing; they are

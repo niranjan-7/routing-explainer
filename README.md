@@ -113,7 +113,7 @@ On a development Flex account in December 2026:
 - all ten demo tasks get the right answer, and Verify agrees with TaskRouter on every check;
 - "What if" predictions match the report after the same change was really made;
 - "Try a change" predicted the queue TaskRouter then chose, for five kinds of task and one edit;
-- every tab works in hosted Flex UI 2.17, except "Try a change", which was only run on sample data.
+- every tab works in hosted Flex UI 2.17.
 
 Not checked: large, busy accounts; access as a `supervisor` (only as `admin`); the button on an
 agent's own task. Some expression rules are undocumented and were learned by testing; they are

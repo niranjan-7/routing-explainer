@@ -6,7 +6,7 @@ type Unchannelled = Omit<OverviewData, 'channels'>;
 type Task = Unchannelled['tasks'][number];
 
 /** The same input the single-task report gets. Throws ReportError if the workflow is unusable. */
-function dataFor(all: Unchannelled, task: Task): Omit<RoutingData, 'workerChannels'> {
+export function dataFor(all: Unchannelled, task: Task): Omit<RoutingData, 'workerChannels'> {
   const wf = all.workflows[task.workflowSid];
   if (!wf) throw new ReportError('The workflow of this task no longer exists.');
   let configuration: unknown;
@@ -42,7 +42,7 @@ export function overviewCandidates(all: Unchannelled): string[] {
 }
 
 /** The reason closest to being solved wins: a busy worker matters more than an offline one. */
-function causeOf(r: RoutingReport, lookedUp: (sid: string) => boolean): StuckCause {
+export function causeOf(r: RoutingReport, lookedUp: (sid: string) => boolean): StuckCause {
   if (r.task.assignmentStatus === 'reserved') return 'being_offered';
   const step = r.currentTargetIndex;
   if (step === null) return 'no_step';

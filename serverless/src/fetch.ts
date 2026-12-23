@@ -125,6 +125,12 @@ export async function fetchOverviewData(
   client: Twilio,
   workspaceSid: string,
   concurrency = 10,
+  opts: {
+    /** Only the tasks of this workflow. */
+    workflowSid?: string;
+    /** Which workers' capacity to look up, those needed most first. */
+    candidates?: (data: Omit<OverviewData, 'channels'>) => string[];
+  } = {},
 ): Promise<OverviewData> {
   const ws = client.taskrouter.v1.workspaces(workspaceSid);
   const [workspace, workflows, list] = await Promise.all([
@@ -132,6 +138,7 @@ export async function fetchOverviewData(
     ws.workflows.list(),
     ws.tasks.list({
       assignmentStatus: ['pending', 'reserved'],
+      ...(opts.workflowSid ? { workflowSid: opts.workflowSid } : {}),
       ordering: 'DateCreated:asc',
       limit: OVERVIEW_TASKS + 1,
       pageSize: 100,
@@ -143,7 +150,7 @@ export async function fetchOverviewData(
     tasks: list.slice(0, OVERVIEW_TASKS).map((t) => ({ ...toTask(t), workflowSid: t.workflowSid })),
     hasMore: list.length > OVERVIEW_TASKS,
   };
-  const wanted = overviewCandidates(partial).slice(0, OVERVIEW_LOOKUPS);
+  const wanted = (opts.candidates ?? overviewCandidates)(partial).slice(0, OVERVIEW_LOOKUPS);
   const channels = await mapLimit(wanted, concurrency, async (sid) => {
     const all = await ws.workers(sid).workerChannels.list();
     return [

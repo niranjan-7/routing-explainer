@@ -371,7 +371,7 @@ export function lint(data: LintData, now: Date = new Date()): LintReport {
 }
 
 /** Hand-written files can hold anything; everything after this check relies on the shape. */
-function wellFormed(r: unknown): r is NonNullable<RawConfig['task_routing']> {
+export function wellFormed(r: unknown): r is NonNullable<RawConfig['task_routing']> {
   const isObject = (v: unknown): v is Record<string, unknown> =>
     v !== null && typeof v === 'object' && !Array.isArray(v);
   const listOf = (v: unknown, each: (x: unknown) => boolean): boolean =>

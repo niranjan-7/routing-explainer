@@ -9,6 +9,8 @@ import type { ScenarioKey } from '../../scripts/lib/demo-plan';
 import { suggest } from '../../serverless/src/suggest';
 import { buildTimeline } from '../../serverless/src/timeline';
 import { whatIf } from '../../serverless/src/whatif';
+import { tryWorkflow } from '../../serverless/src/tryworkflow';
+import { demoOverview } from '../../serverless/test/overview-fixtures';
 import { dataFor } from '../../serverless/test/fixtures';
 import { buildHistory, readStory } from '../../serverless/src/history';
 import { ACCEPTED, SKILLED, TASK } from '../../serverless/test/history-fixtures';
@@ -112,6 +114,21 @@ const api: Api = {
     for (const w of data.workers)
       data.workerChannels[w.sid] ??= { assigned: 0, configured: 1, available: true };
     return whatIf(data, changes);
+  },
+  workflows: async () => {
+    const d = demoOverview();
+    return {
+      generatedAt: '',
+      workflows: Object.entries(d.workflows).map(([sid, w]) => ({ sid, ...w })),
+      queues: d.queues,
+    };
+  },
+  tryWorkflow: async (workflowSid, configuration) => {
+    const d = demoOverview();
+    for (const w of d.workers)
+      d.channels[w.sid] ??= { chat: { assigned: 0, configured: 1, available: true } };
+    const r = tryWorkflow(d, { workflowSid, configuration });
+    return { ...r, tasks: r.tasks.map((t) => ({ ...t, sid: sidOf(t.sid.replace('WT_', '')) })) };
   },
   verify: async () => {
     throw new Error('Verify needs a live TaskRouter workspace; not available in the harness.');

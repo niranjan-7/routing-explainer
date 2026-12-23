@@ -27,6 +27,9 @@ export type {
   TargetTraceEntry,
   TimelineEvent,
   TimelineResponse,
+  TriedRoute,
+  TriedTask,
+  TryWorkflowResponse,
   Verdict,
   VerifyCheck,
   VerifyOutcome,
@@ -36,4 +39,5 @@ export type {
   WorkerCell,
   WorkerChange,
   WorkerRow,
+  WorkflowsResponse,
 } from '../../serverless/src/types';

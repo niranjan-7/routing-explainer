@@ -439,3 +439,50 @@ export interface HistoryResponse {
   workers: HistoryWorker[];
   notes: string[];
 }
+
+// ---------------------------------------------------------------------------------------------
+// /routing-workflows and /routing-tryworkflow: try an edited workflow on the waiting tasks.
+// Nothing is ever written to TaskRouter.
+
+export interface WorkflowsResponse {
+  generatedAt: string;
+  /** `configuration` is the saved JSON text. */
+  workflows: { sid: string; friendlyName: string; configuration: string }[];
+  queues: { sid: string; friendlyName: string }[];
+}
+
+/** Where a task would be if it entered the workflow now. */
+export interface TriedRoute {
+  /** The filter whose step the task is on; null for the default filter, or for no step at all. */
+  filterName: string | null;
+  isDefault: boolean;
+  /** 1-based, within that filter; null if no step takes the task. */
+  step: number | null;
+  queueName: string | null;
+  cause: StuckCause;
+  /** Workers who match the step's rules, and those of them who could take the task right now. */
+  matchingWorkers: number;
+  eligibleWorkers: number;
+  summary: string;
+}
+
+export interface TriedTask {
+  sid: string;
+  channel: string;
+  ageSeconds: number;
+  /** `now`: other queue or workers straight away. `later`: only what happens if it keeps waiting. */
+  change: 'now' | 'later' | 'none';
+  before: TriedRoute;
+  after: TriedRoute;
+}
+
+export interface TryWorkflowResponse {
+  generatedAt: string;
+  workflowName: string;
+  /** Tasks waiting in this workflow, oldest first. */
+  tasks: TriedTask[];
+  /** More tasks are waiting in it than were tried. */
+  hasMore: boolean;
+  /** Mistakes the edit adds, as "Workflow health" would report them. */
+  newFindings: LintFinding[];
+}

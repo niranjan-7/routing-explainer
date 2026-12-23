@@ -142,6 +142,21 @@ Each other worker's state is `recorded` (an event shows it), `unchanged` (nothin
 guess. Worker events are read workspace-wide, so the number of requests hardly depends on team size.
 On a very busy workspace these lists are cut at 1000 events each, and more workers become guesses.
 
+## `/routing-workflows` and `/routing-tryworkflow` (M14)
+
+`POST { Token }` lists every workflow with its saved configuration, and the queue names.
+`POST { Token, workflowSid, configuration }` compares that edited `configuration` (JSON text) with the
+saved one for up to 200 tasks waiting in the workflow. Read-only, same auth, nothing is saved.
+
+Both sides treat each task as if it entered the workflow now, so every difference is the edit. Per task,
+`change` is `now` (other queue or workers straight away), `later` (only if it keeps waiting) or `none`.
+`newFindings` holds mistakes the linter finds in the edited workflow but not in the saved one.
+
+Saving a workflow leaves waiting tasks where they are, unless the update sets
+[`ReEvaluateTasks`](https://www.twilio.com/docs/taskrouter/api/workflow). Confirmed live on 2026-12-23;
+re-evaluating while saving identical rules moved nothing. `npm run check:workflow -w scripts` saves an
+edit to the demo workflow for real, compares TaskRouter's queues with the prediction, and puts it back.
+
 ## How the current step is chosen
 
 1. Walk the matching filter's targets, adding each `timeout`; the task's age picks the step.

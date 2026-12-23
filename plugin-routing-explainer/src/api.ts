@@ -8,9 +8,11 @@ import type {
   RoutingReport,
   SuggestResponse,
   TimelineResponse,
+  TryWorkflowResponse,
   VerifyReport,
   WhatIfChanges,
   WhatIfResponse,
+  WorkflowsResponse,
 } from './types';
 
 /** An error with a message already written for a supervisor. */
@@ -36,6 +38,8 @@ export interface Api {
   history(taskSid: string): Promise<HistoryResponse>;
   suggest(taskSid: string): Promise<SuggestResponse>;
   whatIf(taskSid: string, changes: WhatIfChanges): Promise<WhatIfResponse>;
+  workflows(): Promise<WorkflowsResponse>;
+  tryWorkflow(workflowSid: string, configuration: string): Promise<TryWorkflowResponse>;
 }
 
 export interface ApiOptions {
@@ -111,5 +115,8 @@ export function createApi(opts: ApiOptions): Api {
     suggest: (taskSid) => post<SuggestResponse>('routing-suggest', { taskSid }),
     whatIf: (taskSid, changes) =>
       post<WhatIfResponse>('routing-whatif', { taskSid, changes: JSON.stringify(changes) }),
+    workflows: () => post<WorkflowsResponse>('routing-workflows', {}),
+    tryWorkflow: (workflowSid, configuration) =>
+      post<TryWorkflowResponse>('routing-tryworkflow', { workflowSid, configuration }),
   };
 }

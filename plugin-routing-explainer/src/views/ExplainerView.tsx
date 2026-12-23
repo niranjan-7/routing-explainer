@@ -19,6 +19,7 @@ import { PendingTasks } from '../components/PendingTasks';
 import { TargetTrace } from '../components/TargetTrace';
 import { Timeline } from '../components/Timeline';
 import { TaskSummary } from '../components/TaskSummary';
+import { TryWorkflow } from '../components/TryWorkflow';
 import { VerdictBanner } from '../components/VerdictBanner';
 import { VerifyPanel } from '../components/VerifyPanel';
 import { WhatIfPanel } from '../components/WhatIfPanel';
@@ -40,6 +41,7 @@ const EXPLAIN_TAB = 'routing-explainer-explain';
 const OVERVIEW_TAB = 'routing-explainer-overview';
 const FINISHED_TAB = 'routing-explainer-finished';
 const HEALTH_TAB = 'routing-explainer-health';
+const TRY_TAB = 'routing-explainer-try';
 const SID = /^WT[0-9a-fA-F]{32}$/;
 
 /** "Why isn't this task routing?": pick a task, read the answer. */
@@ -119,6 +121,7 @@ export const ExplainerView: React.FC<{ api: Api }> = ({ api }) => {
             <Tab id={OVERVIEW_TAB}>Stuck tasks</Tab>
             <Tab id={FINISHED_TAB}>Finished tasks</Tab>
             <Tab id={HEALTH_TAB}>Workflow health</Tab>
+            <Tab id={TRY_TAB}>Try a change</Tab>
           </TabList>
           <TabPanels>
             <TabPanel tabId={EXPLAIN_TAB}>
@@ -247,6 +250,9 @@ export const ExplainerView: React.FC<{ api: Api }> = ({ api }) => {
             </TabPanel>
             <TabPanel tabId={HEALTH_TAB}>
               <WorkflowHealth api={api} active={tabs.selectedId === HEALTH_TAB} />
+            </TabPanel>
+            <TabPanel tabId={TRY_TAB}>
+              <TryWorkflow api={api} active={tabs.selectedId === TRY_TAB} />
             </TabPanel>
           </TabPanels>
         </Tabs>

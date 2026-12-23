@@ -61,6 +61,10 @@ and workers (gus, hal, ivy, jon):
 workspace and compares every scenario with what it was built to show. Wait about 3 minutes after
 seeding so the timed steps have passed.
 
+`npm run check:workflow -w scripts` proves "Try a change": it creates ten short-lived tasks, edits the
+demo workflow for real, compares TaskRouter's queues with the prediction, then restores the workflow and
+deletes those tasks.
+
 ## Confirmed live (2026-12-21)
 
 - `reservationStatus: accepted` works and fills the worker's capacity.

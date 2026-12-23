@@ -11,6 +11,7 @@
     "seed:dry-run": "tsx seed-demo.ts --dry-run",
     "check:live": "tsx --env-file=../serverless/.env check-live.ts",
     "check:whatif": "tsx --env-file=../serverless/.env check-whatif.ts",
+    "check:workflow": "tsx --env-file=../serverless/.env check-workflow.ts",
     "teardown": "tsx --env-file=../serverless/.env seed-demo.ts --teardown"
   },
   "dependencies": {

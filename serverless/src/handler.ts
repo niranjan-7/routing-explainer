@@ -6,6 +6,7 @@ import { overview } from './overview';
 import { buildReport, ReportError } from './report';
 import { BadChanges, parseChanges, whatIf, whatIfCandidates } from './whatif';
 import { suggest, suggestCandidates } from './suggest';
+import { parseTrial, tryCandidates, tryWorkflow } from './tryworkflow';
 import { twilioWorkerLister } from './twilio-lister';
 import { buildTimeline, type RawEvent } from './timeline';
 import type {
@@ -18,8 +19,10 @@ import type {
   RoutingReport,
   SuggestResponse,
   TimelineResponse,
+  TryWorkflowResponse,
   VerifyReport,
   WhatIfResponse,
+  WorkflowsResponse,
 } from './types';
 import { verifyTask, type WorkerLister } from './verify';
 
@@ -48,6 +51,8 @@ export interface Event {
   taskSid?: string;
   probes?: string;
   changes?: string;
+  workflowSid?: string;
+  configuration?: string;
 }
 
 const TASK_SID = /^WT[0-9a-fA-F]{32}$/;
@@ -227,6 +232,52 @@ export async function handleRoutingOverview(
     return { status: 200, body: overview(data, deps.now?.()) };
   } catch (e) {
     return mapError(e, 'routing-overview');
+  }
+}
+
+/** The workflows as they are saved now, for the editor. Read-only, same auth as the report. */
+export async function handleRoutingWorkflows(
+  event: Event,
+  deps: HandlerDeps,
+): Promise<HandlerResponse<WorkflowsResponse>> {
+  const denied = await authorize(event, deps, false);
+  if (denied) return denied;
+  try {
+    const ws = deps.client.taskrouter.v1.workspaces(deps.workspaceSid);
+    const [workflows, queues] = await Promise.all([ws.workflows.list(), ws.taskQueues.list()]);
+    return {
+      status: 200,
+      body: {
+        generatedAt: (deps.now?.() ?? new Date()).toISOString(),
+        workflows: workflows.map((w) => ({
+          sid: w.sid,
+          friendlyName: w.friendlyName,
+          configuration: w.configuration,
+        })),
+        queues: queues.map((q) => ({ sid: q.sid, friendlyName: q.friendlyName })),
+      },
+    };
+  } catch (e) {
+    return mapError(e, 'routing-workflows');
+  }
+}
+
+/** Where the waiting tasks would go with an edited workflow. Read-only: nothing is saved. */
+export async function handleRoutingTryWorkflow(
+  event: Event,
+  deps: HandlerDeps,
+): Promise<HandlerResponse<TryWorkflowResponse>> {
+  const denied = await authorize(event, deps, false);
+  if (denied) return denied;
+  try {
+    const trial = parseTrial(event.workflowSid, event.configuration);
+    const data = await fetchOverviewData(deps.client, deps.workspaceSid, 10, {
+      workflowSid: trial.workflowSid,
+      candidates: (d) => tryCandidates(d, trial),
+    });
+    return { status: 200, body: tryWorkflow(data, trial, deps.now?.()) };
+  } catch (e) {
+    return mapError(e, 'routing-tryworkflow');
   }
 }
 

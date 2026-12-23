@@ -157,6 +157,22 @@ Saving a workflow leaves waiting tasks where they are, unless the update sets
 re-evaluating while saving identical rules moved nothing. `npm run check:workflow -w scripts` saves an
 edit to the demo workflow for real, compares TaskRouter's queues with the prediction, and puts it back.
 
+## `/routing-trypast` (M15)
+
+`POST { Token, workflowSid, configuration, days }` tries the edited workflow on tasks that entered it in
+the last 1, 7 or 29 `days`, from their `task.created` events. Read-only, same auth. Tasks that change in
+the same way are returned as one group with a count and one example.
+
+- It compares the list of steps each task could go through and the workers whose attributes match
+  **today**. Availability at the time is not known, so nothing depends on it.
+- The period is read in 8 parts of at most 500 tasks each. `complete` is false if a part was cut off or
+  comparing took longer than 4 seconds.
+- Observed live on 2026-12-23: the event holds the attributes the task was created with, and new events
+  can take about half a minute to appear.
+
+`npm run check:workflow -w scripts` also compares this with the first step TaskRouter recorded for past
+demo tasks.
+
 ## How the current step is chosen
 
 1. Walk the matching filter's targets, adding each `timeout`; the task's age picks the step.

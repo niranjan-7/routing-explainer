@@ -252,7 +252,14 @@ export const ExplainerView: React.FC<{ api: Api }> = ({ api }) => {
               <WorkflowHealth api={api} active={tabs.selectedId === HEALTH_TAB} />
             </TabPanel>
             <TabPanel tabId={TRY_TAB}>
-              <TryWorkflow api={api} active={tabs.selectedId === TRY_TAB} />
+              <TryWorkflow
+                api={api}
+                active={tabs.selectedId === TRY_TAB}
+                onExplain={(sid) => {
+                  selectTab(EXPLAIN_TAB);
+                  void explain(sid);
+                }}
+              />
             </TabPanel>
           </TabPanels>
         </Tabs>

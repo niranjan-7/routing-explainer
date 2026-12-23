@@ -9,6 +9,7 @@ import type { ScenarioKey } from '../../scripts/lib/demo-plan';
 import { suggest } from '../../serverless/src/suggest';
 import { buildTimeline } from '../../serverless/src/timeline';
 import { whatIf } from '../../serverless/src/whatif';
+import { tryPast } from '../../serverless/src/trypast';
 import { tryWorkflow } from '../../serverless/src/tryworkflow';
 import { demoOverview } from '../../serverless/test/overview-fixtures';
 import { dataFor } from '../../serverless/test/fixtures';
@@ -129,6 +130,21 @@ const api: Api = {
       d.channels[w.sid] ??= { chat: { assigned: 0, configured: 1, available: true } };
     const r = tryWorkflow(d, { workflowSid, configuration });
     return { ...r, tasks: r.tasks.map((t) => ({ ...t, sid: sidOf(t.sid.replace('WT_', '')) })) };
+  },
+  tryPast: async (workflowSid, configuration, days) => {
+    const d = demoOverview();
+    // Sample history: the demo tasks again and again.
+    const tasks = Array.from({ length: days * 40 }, (_x, i) => {
+      const t = d.tasks[[0, 1, 2, 2, 3, 4, 2][i % 7]!]!;
+      return { sid: `WT_${i}`, createdMs: -i, attributes: t.attributes };
+    });
+    const workflow = { sid: workflowSid, ...d.workflows[workflowSid]! };
+    const r = tryPast(
+      { ...d, workflow, tasks, complete: true },
+      { workflowSid, configuration },
+      days,
+    );
+    return { ...r, groups: r.groups.map((g) => ({ ...g, exampleSid: TASK })) };
   },
   verify: async () => {
     throw new Error('Verify needs a live TaskRouter workspace; not available in the harness.');

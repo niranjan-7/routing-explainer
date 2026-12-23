@@ -1,5 +1,6 @@
 import * as React from 'react';
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { tryPast } from '../../serverless/src/trypast';
 import { tryWorkflow } from '../../serverless/src/tryworkflow';
 import { demoOverview } from '../../serverless/test/overview-fixtures';
 import { ApiError } from '../src/api';
@@ -16,7 +17,7 @@ import {
   removeStep,
   type WorkflowConfig,
 } from '../src/workflow';
-import { fakeApi, renderWithTheme } from './helpers';
+import { fakeApi, renderWithTheme, reportFor } from './helpers';
 
 const demo = demoOverview();
 const list = {
@@ -132,6 +133,92 @@ describe('Try a change tab', () => {
     fireEvent.change(seconds, { target: { value: '90' } });
     expect(seconds).toHaveValue('90');
     expect(screen.getByText('Edited')).toBeInTheDocument();
+  });
+});
+
+describe('Try a change on past tasks', () => {
+  const past = (days: number, tasks: number, complete = true) =>
+    jest.fn(async (workflowSid: string, configuration: string) =>
+      tryPast(
+        {
+          ...demo,
+          workflow: { sid: workflowSid, ...demo.workflows.WW1! },
+          tasks: Array.from({ length: tasks }, (_x, i) => ({
+            sid: 'WT' + String(i).padStart(32, '0'),
+            createdMs: 0,
+            attributes: demo.tasks[i % 5]!.attributes,
+          })),
+          complete,
+        },
+        { workflowSid, configuration },
+        days,
+      ),
+    );
+  const choose = (days: string) =>
+    fireEvent.change(screen.getByLabelText('Compare with'), { target: { value: days } });
+
+  it('counts tasks that change alike together, and opens one of them', async () => {
+    const report = jest.fn().mockResolvedValue(reportFor('backlog'));
+    const api = await open({ tryPast: past(7, 50), report });
+    choose('7');
+    setDefault('TQ_billing');
+    fireEvent.click(button('Try it'));
+    const result = await screen.findByTestId('try-result');
+    expect(api.tryPast).toHaveBeenCalledWith('WW1', expect.any(String), 7);
+    expect(api.tryWorkflow).not.toHaveBeenCalled();
+    expect(result).toHaveTextContent(
+      'Of 50 tasks from the last 7 days, 20 would have gone to another queue or other workers from the start, 0 only after the first step, and 30 the same way.',
+    );
+    const row = within(result).getByTestId('past-group-0');
+    expect(row).toHaveTextContent('1. General, 4 matching workers');
+    expect(row).toHaveTextContent('1. Billing, 0 matching workers');
+    expect(result).not.toHaveTextContent('too many tasks');
+    fireEvent.click(within(row).getByRole('button'));
+    await screen.findByTestId('report');
+    expect(report).toHaveBeenCalledWith('WT' + '2'.padStart(32, '0'));
+  });
+
+  it('clears the answer when another period is chosen', async () => {
+    await open({ tryPast: past(1, 5) });
+    choose('1');
+    setDefault('TQ_billing');
+    fireEvent.click(button('Try it'));
+    await screen.findByText(/from the last 24 hours, 2 would/);
+    choose('0');
+    expect(screen.queryByTestId('try-result')).toBeNull();
+    fireEvent.click(button('Try it'));
+    await screen.findByText(/waiting in this workflow/);
+  });
+
+  it('shows the worker rule where only that differs', async () => {
+    await open({ tryPast: past(1, 5) });
+    choose('1');
+    const rules = screen.getAllByLabelText('Which workers');
+    fireEvent.change(rules[4]!, { target: { value: '' } }); // VIP, step 1
+    fireEvent.change(rules[5]!, { target: { value: 'worker.level >= 9' } }); // VIP, step 2
+    fireEvent.click(button('Try it'));
+    const row = await screen.findByTestId('past-group-0');
+    expect(row).toHaveTextContent('Only workers with worker.level >= 4');
+    expect(row).toHaveTextContent('Everyone in the queue');
+    expect(row).toHaveTextContent('Different only after the first step');
+  });
+
+  it('says when there were none, or too many', async () => {
+    await open({ tryPast: past(29, 0) });
+    choose('29');
+    setDefault('');
+    fireEvent.click(button('Try it'));
+    await screen.findByText('No tasks entered this workflow in the last 29 days.');
+    expect(screen.getByText('Check this before you save it')).toBeInTheDocument();
+  });
+
+  it('warns when only part of the tasks were compared', async () => {
+    await open({ tryPast: past(7, 10, false) });
+    choose('7');
+    setDefault('');
+    fireEvent.click(button('Try it'));
+    await screen.findByText(/These 10 are only part of them/);
+    expect(screen.getByText('No filter takes these tasks')).toBeInTheDocument();
   });
 });
 

@@ -1,10 +1,10 @@
 import * as React from 'react';
-import { Alert } from '@twilio-paste/core/alert';
 import { Box } from '@twilio-paste/core/box';
 import { Button } from '@twilio-paste/core/button';
 import { Table, TBody, Td, Th, THead, Tr } from '@twilio-paste/core/table';
 import { Text } from '@twilio-paste/core/text';
 import { CAUSES } from '../overview';
+import { NewMistakes } from './NewMistakes';
 import type { TriedRoute, TriedTask, TryWorkflowResponse } from '../types';
 
 const ORDER = { now: 0, later: 1, none: 2 } as const;
@@ -25,20 +25,7 @@ export const TryResult: React.FC<{ result: TryWorkflowResponse }> = ({ result })
   const total = result.tasks.length;
   return (
     <Box display="flex" flexDirection="column" rowGap="space50">
-      {result.newFindings.length > 0 && (
-        <Alert
-          variant={result.newFindings.some((f) => f.severity === 'error') ? 'error' : 'warning'}
-        >
-          <Text as="p" fontWeight="fontWeightSemibold">
-            Check this before you save it
-          </Text>
-          {result.newFindings.map((f, i) => (
-            <Text as="p" key={i}>
-              {f.location}: {f.message} {f.hint}
-            </Text>
-          ))}
-        </Alert>
-      )}
+      <NewMistakes findings={result.newFindings} />
       {total === 0 ? (
         <Text as="p">No tasks are waiting in this workflow, so there is nothing to compare.</Text>
       ) : (

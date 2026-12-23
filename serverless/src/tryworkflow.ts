@@ -188,9 +188,13 @@ export function tryWorkflow(
   };
 }
 
+type LintSide = Omit<Unchannelled, 'tasks' | 'hasMore'> & {
+  tasks: { attributes: Unchannelled['tasks'][number]['attributes'] }[];
+};
+
 /** Mistakes the linter finds in the edited workflow that it does not find in the saved one. */
-function newFindings(before: Unchannelled, after: Unchannelled, sid: string): LintFinding[] {
-  const check = (side: Unchannelled) => {
+export function newFindings(before: LintSide, after: LintSide, sid: string): LintFinding[] {
+  const check = (side: LintSide) => {
     const wf = side.workflows[sid];
     if (!wf) return [];
     return lint({

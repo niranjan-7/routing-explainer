@@ -1,15 +1,21 @@
 import { useEffect, useState } from 'react';
 
-/** The task another part of Flex asked the Explainer to open (React 17: no useSyncExternalStore). */
-let selected: { sid: string; nonce: number } | null = null;
+/**
+ * What another part of Flex asked the Explainer to open: a task, or the stuck tasks if `sid` is null
+ * (React 17: no useSyncExternalStore).
+ */
+type Selection = { sid: string | null; nonce: number };
+let selected: Selection | null = null;
 const listeners = new Set<() => void>();
 
-export function selectTask(sid: string): void {
+function select(sid: string | null): void {
   selected = { sid, nonce: (selected?.nonce ?? 0) + 1 };
   listeners.forEach((l) => l());
 }
+export const selectTask = (sid: string): void => select(sid);
+export const selectStuckTasks = (): void => select(null);
 
-export function useSelectedTask(): { sid: string; nonce: number } | null {
+export function useSelection(): Selection | null {
   const [value, setValue] = useState(selected);
   useEffect(() => {
     const l = () => setValue(selected);

@@ -15,6 +15,12 @@ task SID, and see why it is not routing. All TaskRouter calls go through the Fun
   two workers or fewer can take.
 - A **Try a change** tab: edit a copy of a workflow (`src/workflow.ts`), see which waiting or past
   tasks would be routed differently, and copy the result as JSON. It cannot save to Twilio.
+- **Alerts** (`src/alerts.ts`) when a pending task is older than a limit, 10 minutes unless changed under
+  "Stuck tasks": a bar in Flex, and a browser notification if Flex is in the background and the browser
+  allows it. "Show why" opens the task, or the stuck tasks if there are several.
+  - Runs in the browser every 2 minutes, less often while the service fails. The regular check is one
+    `/routing-tasks` call; `/routing-overview` is only called when there is something new to report.
+  - Each task is reported once until Flex is reloaded. The setting is kept per browser.
 - **Download** of a report or history (`src/export.ts`): Markdown, HTML or JSON, made in the browser.
   Worker names and SIDs are replaced everywhere, also inside clauses and attributes, unless you
   untick "Hide worker names". Other task attributes are kept.

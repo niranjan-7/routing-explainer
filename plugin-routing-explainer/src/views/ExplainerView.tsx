@@ -27,7 +27,7 @@ import { WhatIfPanel } from '../components/WhatIfPanel';
 import { WorkerMatrix } from '../components/WorkerMatrix';
 import { WorkflowHealth } from '../components/WorkflowHealth';
 import { WorkflowMap } from '../components/WorkflowMap';
-import { useSelectedTask } from '../selection';
+import { useSelection } from '../selection';
 import type { HistoryResponse, RoutingReport } from '../types';
 
 type State =
@@ -54,7 +54,7 @@ export const ExplainerView: React.FC<{ api: Api }> = ({ api }) => {
   const [state, setState] = React.useState<State>({ kind: 'idle' });
   const [inputError, setInputError] = React.useState<string | null>(null);
   const request = React.useRef(0);
-  const selected = useSelectedTask();
+  const selected = useSelection();
   const tabs = useTabState({ baseId: 'routing-explainer', selectedId: EXPLAIN_TAB });
   const selectTab = tabs.select;
 
@@ -97,9 +97,13 @@ export const ExplainerView: React.FC<{ api: Api }> = ({ api }) => {
     [api],
   );
 
-  // Another part of Flex (a task canvas button) asked to open a task.
+  // Another part of Flex (a task canvas button, an alert) asked to open something.
   React.useEffect(() => {
     if (!selected) return;
+    if (selected.sid === null) {
+      selectTab(OVERVIEW_TAB);
+      return;
+    }
     selectTab(EXPLAIN_TAB);
     void explain(selected.sid);
   }, [selected, explain, selectTab]);
@@ -236,6 +240,7 @@ export const ExplainerView: React.FC<{ api: Api }> = ({ api }) => {
             </TabPanel>
             <TabPanel tabId={OVERVIEW_TAB}>
               <Overview
+                key={selected?.sid === null ? selected.nonce : 0} // an alert wants fresh data
                 api={api}
                 active={tabs.selectedId === OVERVIEW_TAB}
                 onExplain={(sid) => {

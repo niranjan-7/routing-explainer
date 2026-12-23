@@ -5,8 +5,9 @@ import { Button } from '@twilio-paste/core/button';
 import { CustomizationProvider } from '@twilio-paste/core/customization';
 import { SearchIcon } from '@twilio-paste/icons/esm/SearchIcon';
 import { canUseExplainer } from './access';
+import { startAlerts } from './alerts';
 import { createApi } from './api';
-import { selectTask } from './selection';
+import { selectStuckTasks, selectTask } from './selection';
 import { ExplainerView } from './views/ExplainerView';
 
 const PLUGIN_NAME = 'RoutingExplainerPlugin';
@@ -19,6 +20,16 @@ function useActiveView(manager: Flex.Manager): string {
   React.useEffect(() => manager.store.subscribe(() => setView(read())), []);
   return view;
 }
+
+const ALERT = 'RoutingExplainerStuckTasks';
+interface AlertContext {
+  message: string;
+  sid: string | null;
+}
+/** A component, because a plain text would be read as a template and queue names can hold anything. */
+const AlertText: React.FC<{ notificationContext?: Partial<AlertContext> }> = ({
+  notificationContext,
+}) => <>{notificationContext?.message}</>;
 
 const open = () => void Flex.Actions.invokeAction('NavigateToView', { viewName: VIEW_NAME });
 
@@ -82,5 +93,37 @@ export default class RoutingExplainerPlugin extends FlexPlugin {
         sortOrder: -1,
       },
     );
+
+    // 3. Alerts for tasks that have waited too long: a bar in Flex, and a browser notification if
+    // Flex is in the background and the browser allows it.
+    // https://www.twilio.com/docs/flex/developer/ui/work-with-notifications
+    const { Notifications, NotificationBar, NotificationType } = flex;
+    const browser = { title: 'Tasks are waiting', body: '' };
+    Notifications.registerNotification({
+      id: ALERT,
+      type: NotificationType.warning,
+      content: <AlertText />,
+      timeout: 0,
+      closeButton: true,
+      actions: [
+        <NotificationBar.Action
+          key="show"
+          label="Show why"
+          onClick={(_e, notification) => {
+            const sid = (notification.context as AlertContext | undefined)?.sid;
+            if (sid) selectTask(sid);
+            else selectStuckTasks();
+            open();
+            Notifications.dismissNotification(notification);
+          }}
+        />,
+      ],
+      options: { browser },
+    });
+    startAlerts(api, (alert) => {
+      browser.body = alert.message;
+      Notifications.dismissNotificationById(ALERT); // the newest replaces an unread one
+      Notifications.showNotification(ALERT, alert);
+    });
   }
 }

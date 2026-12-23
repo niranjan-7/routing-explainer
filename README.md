@@ -7,7 +7,7 @@
 | Tab                 | What it tells you                                                                                                                                                              |
 | ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | **Explain a task**  | Which filter matched, which step the task is on, and for every worker the exact reason they can or can't take it. Suggests fixes, and lets you try changes without saving them |
-| **Stuck tasks**     | Everything that is waiting, grouped by cause                                                                                                                                   |
+| **Stuck tasks**     | Everything that is waiting, grouped by cause. Tells you in Flex when a task has waited too long                                                                                |
 | **Finished tasks**  | Who a task went to and why, up to about 30 days back, with the rules as they were then                                                                                         |
 | **Workflow map**    | A workflow drawn as a picture, with the tasks waiting at each step                                                                                                             |
 | **Workflow health** | Mistakes in workflows and queues: rules that never match, steps never reached, likely misspellings                                                                             |
@@ -121,7 +121,7 @@ On a development Flex account in December 2026:
 - "Skill gaps" counts the same workers as TaskRouter's own worker filter, for all 23 rules and skills in
   the demo tasks;
 - "Workflow map" shows the same waiting tasks, workers and available workers per queue as TaskRouter;
-- every tab works in hosted Flex UI 2.17.
+- every tab works in hosted Flex UI 2.17, but alerts were not tried there yet.
 
 Not checked: large, busy accounts; access as a `supervisor` (only as `admin`); the button on an
 agent's own task. Some expression rules are undocumented and were learned by testing; they are
@@ -129,6 +129,8 @@ listed in [the expression README](packages/expr/README.md).
 
 ## Known limits
 
+- Alerts only appear while Flex is open. Each supervisor or admin with Flex open calls a Function once
+  every two minutes, unless they turn alerts off under "Stuck tasks".
 - "Skill gaps" counts up to 4,000 tasks, and every worker, also those who are never online.
 - "Try a change" covers the 200 oldest tasks waiting in that workflow, or up to 4,000 past ones. For
   past tasks it can't say who was free at the time.

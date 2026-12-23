@@ -7,6 +7,7 @@ import { Spinner } from '@twilio-paste/core/spinner';
 import { Table, TBody, Td, Th, THead, Tr } from '@twilio-paste/core/table';
 import { Text } from '@twilio-paste/core/text';
 import { ApiError, type Api } from '../api';
+import { AlertSettings } from './AlertSettings';
 import { formatDuration } from '../format';
 import { groupByCause, type CauseGroup, type QueueGroup } from '../overview';
 import type { OverviewResponse } from '../types';
@@ -52,6 +53,7 @@ export const Overview: React.FC<{
           Refresh
         </Button>
       </Box>
+      <AlertSettings />
       {state.kind === 'loading' && (
         <Box display="flex" columnGap="space30" alignItems="center">
           <Spinner decorative={false} title="Checking waiting tasks" />

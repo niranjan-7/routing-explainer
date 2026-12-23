@@ -114,7 +114,7 @@ On a development Flex account in December 2026:
 - "What if" predictions match the report after the same change was really made;
 - "Try a change" predicted the queue TaskRouter then chose, for five kinds of task and one edit, and for 26 past tasks the
   first step it had recorded;
-- every tab works in hosted Flex UI 2.17, but comparing with past tasks was not tried there yet.
+- every tab works in hosted Flex UI 2.17.
 
 Not checked: large, busy accounts; access as a `supervisor` (only as `admin`); the button on an
 agent's own task. Some expression rules are undocumented and were learned by testing; they are

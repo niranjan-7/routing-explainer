@@ -533,3 +533,51 @@ export interface TryPastResponse {
   hiddenGroups: number;
   newFindings: LintFinding[];
 }
+
+// ---------------------------------------------------------------------------------------------
+// /routing-gaps: what the tasks of the last days needed, against who can do it today
+
+/** Tasks that needed the same thing, which at most two workers can do. */
+export interface GapGroup {
+  tasks: number;
+  /** Of these, canceled before anyone accepted them. */
+  canceled: number;
+  workflowName: string;
+  /** Null for the default filter. */
+  filterName: string | null;
+  /** Each step a task could go through, with its rule for workers and the task's values filled in. */
+  steps: { queueName: string; rule: string | null; matchingWorkers: number }[];
+  /** Everyone who matches at least one step. */
+  workers: string[];
+  /** The newest of them. */
+  exampleSid: string;
+}
+
+/** One thing a step cannot do without, e.g. `skills HAS "billing"`. */
+export interface SkillDemand {
+  attribute: string;
+  op: '==' | 'HAS' | 'CONTAINS' | 'IN' | '>=' | '<=' | '>' | '<';
+  value: JsonValue;
+  /** Tasks with a step that asks for it. */
+  tasks: number;
+  workers: number;
+}
+
+export interface GapsResponse {
+  generatedAt: string;
+  days: number;
+  /** Tasks counted. */
+  tasks: number;
+  /** False if the period held more tasks than were counted. */
+  complete: boolean;
+  /** Tasks of workflows that no longer exist or can't be read; not in `tasks`. */
+  leftOut: number;
+  /** Tasks nobody can take today, only one worker can take, or two. */
+  reach: { nobody: number; one: number; two: number };
+  /** Fewest workers first, then most tasks. */
+  groups: GapGroup[];
+  hiddenGroups: number;
+  /** Most tasks per worker first. */
+  skills: SkillDemand[];
+  hiddenSkills: number;
+}

@@ -19,6 +19,7 @@ import { PendingTasks } from '../components/PendingTasks';
 import { TargetTrace } from '../components/TargetTrace';
 import { Timeline } from '../components/Timeline';
 import { TaskSummary } from '../components/TaskSummary';
+import { SkillGaps } from '../components/SkillGaps';
 import { TryWorkflow } from '../components/TryWorkflow';
 import { VerdictBanner } from '../components/VerdictBanner';
 import { VerifyPanel } from '../components/VerifyPanel';
@@ -41,6 +42,7 @@ const EXPLAIN_TAB = 'routing-explainer-explain';
 const OVERVIEW_TAB = 'routing-explainer-overview';
 const FINISHED_TAB = 'routing-explainer-finished';
 const HEALTH_TAB = 'routing-explainer-health';
+const GAPS_TAB = 'routing-explainer-gaps';
 const TRY_TAB = 'routing-explainer-try';
 const SID = /^WT[0-9a-fA-F]{32}$/;
 
@@ -121,6 +123,7 @@ export const ExplainerView: React.FC<{ api: Api }> = ({ api }) => {
             <Tab id={OVERVIEW_TAB}>Stuck tasks</Tab>
             <Tab id={FINISHED_TAB}>Finished tasks</Tab>
             <Tab id={HEALTH_TAB}>Workflow health</Tab>
+            <Tab id={GAPS_TAB}>Skill gaps</Tab>
             <Tab id={TRY_TAB}>Try a change</Tab>
           </TabList>
           <TabPanels>
@@ -250,6 +253,16 @@ export const ExplainerView: React.FC<{ api: Api }> = ({ api }) => {
             </TabPanel>
             <TabPanel tabId={HEALTH_TAB}>
               <WorkflowHealth api={api} active={tabs.selectedId === HEALTH_TAB} />
+            </TabPanel>
+            <TabPanel tabId={GAPS_TAB}>
+              <SkillGaps
+                api={api}
+                active={tabs.selectedId === GAPS_TAB}
+                onExplain={(sid) => {
+                  selectTab(EXPLAIN_TAB);
+                  void explain(sid);
+                }}
+              />
             </TabPanel>
             <TabPanel tabId={TRY_TAB}>
               <TryWorkflow

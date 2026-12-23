@@ -1,6 +1,7 @@
 import type {
   ErrorBody,
   FinishedTasksResponse,
+  GapsResponse,
   HistoryResponse,
   LintReport,
   OverviewResponse,
@@ -42,6 +43,7 @@ export interface Api {
   workflows(): Promise<WorkflowsResponse>;
   tryWorkflow(workflowSid: string, configuration: string): Promise<TryWorkflowResponse>;
   tryPast(workflowSid: string, configuration: string, days: number): Promise<TryPastResponse>;
+  gaps(days: number): Promise<GapsResponse>;
 }
 
 export interface ApiOptions {
@@ -122,5 +124,6 @@ export function createApi(opts: ApiOptions): Api {
       post<TryWorkflowResponse>('routing-tryworkflow', { workflowSid, configuration }),
     tryPast: (workflowSid, configuration, days) =>
       post<TryPastResponse>('routing-trypast', { workflowSid, configuration, days: String(days) }),
+    gaps: (days) => post<GapsResponse>('routing-gaps', { days: String(days) }),
   };
 }

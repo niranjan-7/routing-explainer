@@ -10,6 +10,7 @@
  *   npm run check:live -w scripts -- --overview  # only compare the stuck-task causes
  *   npm run check:live -w scripts -- --suggest   # only re-check every suggested fix
  *   npm run check:live -w scripts -- --history   # only print what happened to finished tasks
+ *   npm run check:live -w scripts -- --gaps      # only compare skill gaps with TaskRouter's filter
  *   npm run check:live -w scripts -- --save      # write the reports to plugin harness/dist
  */
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -20,6 +21,7 @@ import {
   fetchRoutingData,
   mapLimit,
 } from '../serverless/src/fetch';
+import { fetchGaps, gaps } from '../serverless/src/gaps';
 import { fetchFinished, fetchHistory } from '../serverless/src/history-fetch';
 import { handleRoutingTimeline, type HandlerDeps } from '../serverless/src/handler';
 import { lint } from '../serverless/src/lint';
@@ -176,6 +178,33 @@ async function main(): Promise<void> {
       );
     }
     console.log(`${tasks.length} finished tasks.`);
+    return;
+  }
+
+  if (args.has('--gaps')) {
+    // Every number of workers we report, against TaskRouter's own answer to the same rule.
+    const t0 = Date.now();
+    const now = new Date();
+    const r = gaps(await fetchGaps(client, state.workspaceSid, 29, now), 29, now);
+    console.log(`read and counted in ${Date.now() - t0} ms`);
+    const rules = new Map<string, number>();
+    for (const s of r.groups.flatMap((g) => g.steps))
+      if (s.rule) rules.set(s.rule, s.matchingWorkers);
+    for (const s of r.skills)
+      rules.set(`${s.attribute} ${s.op} ${JSON.stringify(s.value)}`, s.workers);
+    const lister = twilioWorkerLister(client, state.workspaceSid);
+    const wrong = await mapLimit([...rules], 3, async ([rule, ours]) => {
+      const theirs = (await lister.list({ targetWorkersExpression: rule })).length;
+      console.log(`${ours === theirs ? 'ok  ' : 'FAIL'} ${ours} vs ${theirs}  ${rule}`);
+      return ours === theirs ? 0 : 1;
+    });
+    const { tasks, reach, leftOut, complete } = r;
+    console.log(JSON.stringify({ tasks, reach, leftOut, complete }));
+    for (const g of r.groups)
+      console.log(`  ${g.tasks} tasks (${g.canceled} canceled), [${g.workers}], ${g.filterName}`);
+    for (const s of r.skills)
+      console.log(`  ${s.tasks} tasks / ${s.workers} workers: ${s.attribute} ${s.op} ${s.value}`);
+    if (rules.size === 0 || wrong.includes(1)) process.exitCode = 1;
     return;
   }
 

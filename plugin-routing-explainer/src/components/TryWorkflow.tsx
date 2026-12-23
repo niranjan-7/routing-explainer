@@ -8,6 +8,7 @@ import { Option, Select } from '@twilio-paste/core/select';
 import { Spinner } from '@twilio-paste/core/spinner';
 import { Text } from '@twilio-paste/core/text';
 import { ApiError, type Api } from '../api';
+import { PAST_DAYS, periodText } from '../format';
 import type { TryPastResponse, TryWorkflowResponse, WorkflowsResponse } from '../types';
 import { readConfig, type WorkflowConfig } from '../workflow';
 import { PastResult } from './PastResult';
@@ -27,12 +28,10 @@ type Trial =
   | { kind: 'done'; result: TryWorkflowResponse }
   | { kind: 'past'; result: TryPastResponse };
 
-/** Days back; 0 is the tasks waiting now. TaskRouter keeps 30 days of events. */
+/** Days back; 0 is the tasks waiting now. */
 const PERIODS = [
   { days: 0, label: 'Tasks waiting now' },
-  { days: 1, label: 'Tasks from the last 24 hours' },
-  { days: 7, label: 'Tasks from the last 7 days' },
-  { days: 29, label: 'Tasks from the last 29 days' },
+  ...PAST_DAYS.map((days) => ({ days, label: `Tasks from ${periodText(days)}` })),
 ];
 
 /** Edit a copy of a workflow and see where waiting or past tasks would go. Saves nothing. */

@@ -10,6 +10,8 @@ task SID, and see why it is not routing. All TaskRouter calls go through the Fun
   trace, routing steps, worker matrix, "Verify against TaskRouter" panel, waiting-task list).
 - Tabs for **stuck tasks**, **finished tasks** and **workflow health**, and under a waiting task
   **What if** with suggested fixes.
+- A **Skill gaps** tab: skills that tasks asked for against the workers who have them, and tasks that
+  two workers or fewer can take.
 - A **Try a change** tab: edit a copy of a workflow (`src/workflow.ts`), see which waiting or past
   tasks would be routed differently, and copy the result as JSON. It cannot save to Twilio.
 - **Download** of a report or history (`src/export.ts`): Markdown, HTML or JSON, made in the browser.

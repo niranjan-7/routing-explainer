@@ -8,6 +8,7 @@ import type {
   RoutingReport,
   SuggestResponse,
   TimelineResponse,
+  TryPastResponse,
   TryWorkflowResponse,
   VerifyReport,
   WhatIfChanges,
@@ -40,6 +41,7 @@ export interface Api {
   whatIf(taskSid: string, changes: WhatIfChanges): Promise<WhatIfResponse>;
   workflows(): Promise<WorkflowsResponse>;
   tryWorkflow(workflowSid: string, configuration: string): Promise<TryWorkflowResponse>;
+  tryPast(workflowSid: string, configuration: string, days: number): Promise<TryPastResponse>;
 }
 
 export interface ApiOptions {
@@ -118,5 +120,7 @@ export function createApi(opts: ApiOptions): Api {
     workflows: () => post<WorkflowsResponse>('routing-workflows', {}),
     tryWorkflow: (workflowSid, configuration) =>
       post<TryWorkflowResponse>('routing-tryworkflow', { workflowSid, configuration }),
+    tryPast: (workflowSid, configuration, days) =>
+      post<TryPastResponse>('routing-trypast', { workflowSid, configuration, days: String(days) }),
   };
 }

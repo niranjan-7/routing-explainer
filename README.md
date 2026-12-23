@@ -10,7 +10,7 @@
 | **Stuck tasks**     | Everything that is waiting, grouped by cause                                                                                                                                   |
 | **Finished tasks**  | Who a task went to and why, up to about 30 days back, with the rules as they were then                                                                                         |
 | **Workflow health** | Mistakes in workflows and queues: rules that never match, steps never reached, likely misspellings                                                                             |
-| **Try a change**    | Edit a copy of a workflow and see which waiting tasks would go somewhere else, before you save it in Twilio                                                                    |
+| **Try a change**    | Edit a copy of a workflow and see which waiting tasks, or tasks from the last 29 days, would go somewhere else, before you save it in Twilio                                   |
 
 - **It only reads.** Nothing in TaskRouter is ever changed.
 - **You can check it.** "Verify" asks TaskRouter the same questions and shows any disagreement.
@@ -112,7 +112,8 @@ On a development Flex account in December 2026:
 
 - all ten demo tasks get the right answer, and Verify agrees with TaskRouter on every check;
 - "What if" predictions match the report after the same change was really made;
-- "Try a change" predicted the queue TaskRouter then chose, for five kinds of task and one edit;
+- "Try a change" predicted the queue TaskRouter then chose, for five kinds of task and one edit, and for 26 past tasks the
+  first step it had recorded;
 - every tab works in hosted Flex UI 2.17.
 
 Not checked: large, busy accounts; access as a `supervisor` (only as `admin`); the button on an
@@ -121,7 +122,8 @@ listed in [the expression README](packages/expr/README.md).
 
 ## Known limits
 
-- "Try a change" covers the 200 oldest tasks waiting in that workflow.
+- "Try a change" covers the 200 oldest tasks waiting in that workflow, or up to 4,000 past ones. For
+  past tasks it can't say who was free at the time.
 - How busy a worker was in the past is not recorded, so "Finished tasks" can't show it.
 - "What if" shows who could take a task, not whom TaskRouter would pick.
 - "Stuck tasks" covers the 200 oldest waiting tasks.

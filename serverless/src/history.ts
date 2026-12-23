@@ -175,9 +175,9 @@ export function readStory(taskSid: string, raw: RawEvent[]): Story {
   const taskPaths: Path[] = [];
   const workerPaths: Path[] = [];
   for (const s of steps) {
-    collect(s.filterExpression, 'task', taskPaths, workerPaths);
-    collect(s.targetExpression, 'strict', taskPaths, workerPaths);
-    collect(s.queueExpression, 'worker', taskPaths, workerPaths);
+    collectPaths(s.filterExpression, 'task', taskPaths, workerPaths);
+    collectPaths(s.targetExpression, 'strict', taskPaths, workerPaths);
+    collectPaths(s.queueExpression, 'worker', taskPaths, workerPaths);
   }
   const shown = decidedAttributes ?? taskAttributes;
   return {
@@ -216,7 +216,8 @@ export function readStory(taskSid: string, raw: RawEvent[]): Story {
   };
 }
 
-function collect(
+/** Adds the task and worker attributes an expression reads to the two lists. */
+export function collectPaths(
   expression: string | null,
   bare: 'task' | 'worker' | 'strict',
   task: Path[],

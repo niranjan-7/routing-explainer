@@ -8,8 +8,9 @@ import { Option, Select } from '@twilio-paste/core/select';
 import { Spinner } from '@twilio-paste/core/spinner';
 import { Text } from '@twilio-paste/core/text';
 import { ApiError, type Api } from '../api';
-import type { TryWorkflowResponse, WorkflowsResponse } from '../types';
+import type { TryPastResponse, TryWorkflowResponse, WorkflowsResponse } from '../types';
 import { readConfig, type WorkflowConfig } from '../workflow';
+import { PastResult } from './PastResult';
 import { TryResult } from './TryResult';
 import { WorkflowEditor } from './WorkflowEditor';
 
@@ -23,10 +24,24 @@ type Trial =
   | { kind: 'idle' }
   | { kind: 'loading' }
   | { kind: 'error'; message: string }
-  | { kind: 'done'; result: TryWorkflowResponse };
+  | { kind: 'done'; result: TryWorkflowResponse }
+  | { kind: 'past'; result: TryPastResponse };
 
-/** Edit a copy of a workflow and see where the waiting tasks would go. Saves nothing. */
-export const TryWorkflow: React.FC<{ api: Api; active: boolean }> = ({ api, active }) => {
+/** Days back; 0 is the tasks waiting now. TaskRouter keeps 30 days of events. */
+const PERIODS = [
+  { days: 0, label: 'Tasks waiting now' },
+  { days: 1, label: 'Tasks from the last 24 hours' },
+  { days: 7, label: 'Tasks from the last 7 days' },
+  { days: 29, label: 'Tasks from the last 29 days' },
+];
+
+/** Edit a copy of a workflow and see where waiting or past tasks would go. Saves nothing. */
+export const TryWorkflow: React.FC<{
+  api: Api;
+  active: boolean;
+  onExplain: (sid: string) => void;
+}> = ({ api, active, onExplain }) => {
+  const [days, setDays] = React.useState(0);
   const [saved, setSaved] = React.useState<Saved>({ kind: 'idle' });
   const [sid, setSid] = React.useState('');
   const [config, setConfig] = React.useState<WorkflowConfig | null>(null);
@@ -76,8 +91,11 @@ export const TryWorkflow: React.FC<{ api: Api; active: boolean }> = ({ api, acti
     const id = ++request.current;
     setTrial({ kind: 'loading' });
     try {
-      const result = await api.tryWorkflow(sid, JSON.stringify(config));
-      if (id === request.current) setTrial({ kind: 'done', result });
+      const text = JSON.stringify(config);
+      const next: Trial = days
+        ? { kind: 'past', result: await api.tryPast(sid, text, days) }
+        : { kind: 'done', result: await api.tryWorkflow(sid, text) };
+      if (id === request.current) setTrial(next);
     } catch (e) {
       if (id === request.current)
         setTrial({
@@ -99,8 +117,7 @@ export const TryWorkflow: React.FC<{ api: Api; active: boolean }> = ({ api, acti
   return (
     <Box display="flex" flexDirection="column" rowGap="space60">
       <Text as="p">
-        Edit a copy of a workflow and see where its waiting tasks would go. Nothing is saved in
-        Twilio.
+        Edit a copy of a workflow and see where its tasks would go. Nothing is saved in Twilio.
       </Text>
       {saved.kind === 'loading' && (
         <Box display="flex" columnGap="space30" alignItems="center">
@@ -145,6 +162,26 @@ export const TryWorkflow: React.FC<{ api: Api; active: boolean }> = ({ api, acti
             queues={data.queues}
             onChange={edit}
           />
+          <Box style={{ maxWidth: 480 }}>
+            <Label htmlFor="try-period">Compare with</Label>
+            <Select
+              id="try-period"
+              value={String(days)}
+              onChange={(e) => {
+                request.current++; // an answer still on its way is about the other tasks
+                setDays(Number(e.target.value));
+                setTrial({ kind: 'idle' });
+              }}
+            >
+              {
+                PERIODS.map((p) => (
+                  <Option key={p.days} value={String(p.days)}>
+                    {p.label}
+                  </Option>
+                )) as unknown as React.ReactElement
+              }
+            </Select>
+          </Box>
           <Box display="flex" alignItems="center" columnGap="space40">
             <Button
               variant="primary"
@@ -171,12 +208,16 @@ export const TryWorkflow: React.FC<{ api: Api; active: boolean }> = ({ api, acti
               <Text as="p">{trial.message}</Text>
             </Alert>
           )}
-          {trial.kind === 'done' && (
+          {(trial.kind === 'done' || trial.kind === 'past') && (
             <Box as="section" data-testid="try-result">
               <Heading as="h3" variant="heading40">
                 What would change
               </Heading>
-              <TryResult result={trial.result} />
+              {trial.kind === 'done' ? (
+                <TryResult result={trial.result} />
+              ) : (
+                <PastResult result={trial.result} onExplain={onExplain} />
+              )}
             </Box>
           )}
         </>

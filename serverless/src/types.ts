@@ -486,3 +486,50 @@ export interface TryWorkflowResponse {
   /** Mistakes the edit adds, as "Workflow health" would report them. */
   newFindings: LintFinding[];
 }
+
+// ---------------------------------------------------------------------------------------------
+// /routing-trypast: the same edit, tried on tasks that entered the workflow in the last days
+
+export interface PastRoute {
+  /** The filter that takes the task; null for the default filter, or for none at all. */
+  filterName: string | null;
+  isDefault: boolean;
+  /** Every step the task could go through, in order. Empty if nothing takes it. */
+  steps: {
+    queueName: string;
+    /** The step's own rule for workers. */
+    rule: string | null;
+    skipIf: string | null;
+    timeoutSeconds: number | null;
+    /** Workers whose attributes match today. Who was free at the time is not known. */
+    matchingWorkers: number;
+  }[];
+}
+
+/** Past tasks that take the same route before and the same route after. */
+export interface PastGroup {
+  /** `first`: another queue or other workers from the start. `later`: only after the first step. */
+  change: 'first' | 'later';
+  count: number;
+  /** The newest of them. */
+  exampleSid: string;
+  before: PastRoute;
+  after: PastRoute;
+}
+
+export interface TryPastResponse {
+  generatedAt: string;
+  workflowName: string;
+  days: number;
+  /** Tasks compared: `first` + `later` + `unchanged`. */
+  tried: number;
+  /** False if the period held more tasks than were compared. */
+  complete: boolean;
+  first: number;
+  later: number;
+  unchanged: number;
+  /** Tasks with a difference, `first` before `later`, largest first. */
+  groups: PastGroup[];
+  hiddenGroups: number;
+  newFindings: LintFinding[];
+}

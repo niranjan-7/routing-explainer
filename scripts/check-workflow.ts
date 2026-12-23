@@ -8,6 +8,7 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fetchOverviewData } from '../serverless/src/fetch';
+import { fetchPast, follower } from '../serverless/src/trypast';
 import { tryCandidates, tryWorkflow, type Trial } from '../serverless/src/tryworkflow';
 import type { WorkflowConfiguration } from './lib/demo-plan';
 import { SHARED_PREFIX, type SeedState } from './lib/seeder';
@@ -100,6 +101,55 @@ async function main(): Promise<void> {
     await sleep(5000);
     for (const key of keys)
       check(`edited rules, ${key}`, predicted(key).after.queueName, await queueOf(fresh.get(key)!));
+
+    // Past tasks: the first step TaskRouter recorded for each, against the rules of that moment.
+    // Older `rxdemo_try` tasks are left out: they may have come in under either version.
+    const mine = [...old.values(), ...fresh.values()];
+    const read = () =>
+      Promise.all([
+        fetchPast(client, state.workspaceSid, workflow.sid, 29, new Date()),
+        ws.events.list({
+          eventType: 'workflow.target-matched',
+          workflowSid: workflow.sid,
+          startDate: new Date(Date.now() - 29 * 86_400_000),
+          limit: 1000,
+          pageSize: 1000,
+        }),
+      ]);
+    // New events can take a while to appear.
+    let [past, matched] = await read();
+    const missing = () =>
+      mine.filter(
+        (sid) =>
+          !past.tasks.some((t) => t.sid === sid) ||
+          !matched.some((e) => (e.eventData as Record<string, string>).task_sid === sid),
+      ).length;
+    for (let i = 0; i < 8 && missing(); i++) {
+      console.log(`${missing()} of our tasks are not in the events yet`);
+      await sleep(4000);
+      [past, matched] = await read();
+    }
+    const recorded = new Map<string, string>(); // oldest first, so the first one stays
+    for (const e of matched) {
+      const d = e.eventData as Record<string, string>;
+      const filter = d.workflow_filter_name === 'default_rule' ? 'default' : d.workflow_filter_name;
+      if (d.task_sid && !recorded.has(d.task_sid))
+        recorded.set(d.task_sid, `${filter} > ${d.task_queue_name}`);
+    }
+    const underSaved = follower(past, original);
+    const underEdited = follower(past, trial.configuration);
+    let compared = 0;
+    for (const t of past.tasks) {
+      const isNew = [...fresh.values()].includes(t.sid);
+      if (!mine.includes(t.sid) && t.attributes.demo_seed === `${SHARED_PREFIX}try`) continue;
+      const { route } = (isNew ? underEdited : underSaved)(t.attributes);
+      const expected = `${route.isDefault ? 'default' : route.filterName} > ${route.steps[0]?.queueName}`;
+      compared++;
+      if (recorded.get(t.sid) !== expected)
+        check(`past task ${t.sid.slice(-6)}`, expected, recorded.get(t.sid) ?? '(no record)');
+    }
+    console.log(`${compared} past tasks compared with their recorded first step.`);
+    if (missing()) failed++;
 
     // What happens to tasks that were already waiting? The docs say nothing, unless asked.
     for (const key of keys)

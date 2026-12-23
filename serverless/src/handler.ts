@@ -6,6 +6,7 @@ import { overview } from './overview';
 import { buildReport, ReportError } from './report';
 import { BadChanges, parseChanges, whatIf, whatIfCandidates } from './whatif';
 import { suggest, suggestCandidates } from './suggest';
+import { fetchPast, parseDays, tryPast } from './trypast';
 import { parseTrial, tryCandidates, tryWorkflow } from './tryworkflow';
 import { twilioWorkerLister } from './twilio-lister';
 import { buildTimeline, type RawEvent } from './timeline';
@@ -19,6 +20,7 @@ import type {
   RoutingReport,
   SuggestResponse,
   TimelineResponse,
+  TryPastResponse,
   TryWorkflowResponse,
   VerifyReport,
   WhatIfResponse,
@@ -53,6 +55,7 @@ export interface Event {
   changes?: string;
   workflowSid?: string;
   configuration?: string;
+  days?: string;
 }
 
 const TASK_SID = /^WT[0-9a-fA-F]{32}$/;
@@ -278,6 +281,24 @@ export async function handleRoutingTryWorkflow(
     return { status: 200, body: tryWorkflow(data, trial, deps.now?.()) };
   } catch (e) {
     return mapError(e, 'routing-tryworkflow');
+  }
+}
+
+/** Where tasks of the last days would have gone with an edited workflow. Read-only. */
+export async function handleRoutingTryPast(
+  event: Event,
+  deps: HandlerDeps,
+): Promise<HandlerResponse<TryPastResponse>> {
+  const denied = await authorize(event, deps, false);
+  if (denied) return denied;
+  try {
+    const trial = parseTrial(event.workflowSid, event.configuration);
+    const days = parseDays(event.days);
+    const now = deps.now?.() ?? new Date();
+    const data = await fetchPast(deps.client, deps.workspaceSid, trial.workflowSid, days, now);
+    return { status: 200, body: tryPast(data, trial, days, now) };
+  } catch (e) {
+    return mapError(e, 'routing-trypast');
   }
 }
 

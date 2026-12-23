@@ -187,6 +187,17 @@ today, over all workflows. Read-only, same auth. Same source and limits as `/rou
 
 `npm run check:live -w scripts -- --gaps` compares every number of workers with TaskRouter's Workers filter.
 
+## `/routing-map` (M17)
+
+`POST { Token, workflowSid }` returns one workflow as filters and steps, with each queue's workers and the
+tasks waiting at every step now. Read-only, same auth. Covers the 200 oldest waiting tasks.
+
+- A task is placed on its step the way its own report does it, so the two always agree.
+- `elsewhere` counts tasks on none of the steps, for example after the workflow was changed.
+
+`npm run check:workflow -w scripts` compares tasks, workers and available workers per queue with
+TaskRouter's own lists.
+
 ## How the current step is chosen
 
 1. Walk the matching filter's targets, adding each `timeout`; the task's age picks the step.

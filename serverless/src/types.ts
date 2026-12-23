@@ -581,3 +581,40 @@ export interface GapsResponse {
   skills: SkillDemand[];
   hiddenSkills: number;
 }
+
+// ---------------------------------------------------------------------------------------------
+// /routing-map: one workflow as a picture, with the tasks waiting at every step
+
+export interface MapStep {
+  /** Null if the queue does not exist. */
+  queueName: string | null;
+  /** Workers in the queue, and those of them in an available activity. */
+  workers: number;
+  availableWorkers: number;
+  /** The step's own rule for workers. */
+  rule: string | null;
+  skipIf: string | null;
+  timeoutSeconds: number | null;
+  /** Tasks on this step now. */
+  waiting: number;
+  oldestSeconds: number | null;
+}
+
+export interface MapFilter {
+  name: string;
+  isDefault: boolean;
+  expression: string | null;
+  steps: MapStep[];
+}
+
+export interface WorkflowMapResponse {
+  generatedAt: string;
+  workflowName: string;
+  /** In the order TaskRouter tries them; the default filter, if any, is last. */
+  filters: MapFilter[];
+  /** Tasks waiting in this workflow, and those of them that are on none of its steps. */
+  waiting: number;
+  elsewhere: number;
+  /** More tasks are waiting than were counted. */
+  hasMore: boolean;
+}

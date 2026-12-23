@@ -10,6 +10,7 @@ task SID, and see why it is not routing. All TaskRouter calls go through the Fun
   trace, routing steps, worker matrix, "Verify against TaskRouter" panel, waiting-task list).
 - Tabs for **stuck tasks**, **finished tasks** and **workflow health**, and under a waiting task
   **What if** with suggested fixes.
+- A **Workflow map** tab: one row per filter, its steps, what moves a task on, and where tasks wait.
 - A **Skill gaps** tab: skills that tasks asked for against the workers who have them, and tasks that
   two workers or fewer can take.
 - A **Try a change** tab: edit a copy of a workflow (`src/workflow.ts`), see which waiting or past

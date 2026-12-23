@@ -152,7 +152,7 @@ describe('tryWorkflow', () => {
 
 describe('parseTrial', () => {
   it.each([
-    ['WW1', '{}', 'Choose the workflow'],
+    ['WW1', '{}', 'Choose a workflow.'],
     [WW, undefined, 'Change something'],
     [WW, 'x'.repeat(200_001), 'too large'],
     [WW, '{oops', 'not readable'],

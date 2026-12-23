@@ -14,6 +14,7 @@ import type {
   VerifyReport,
   WhatIfChanges,
   WhatIfResponse,
+  WorkflowMapResponse,
   WorkflowsResponse,
 } from './types';
 
@@ -44,6 +45,7 @@ export interface Api {
   tryWorkflow(workflowSid: string, configuration: string): Promise<TryWorkflowResponse>;
   tryPast(workflowSid: string, configuration: string, days: number): Promise<TryPastResponse>;
   gaps(days: number): Promise<GapsResponse>;
+  map(workflowSid: string): Promise<WorkflowMapResponse>;
 }
 
 export interface ApiOptions {
@@ -125,5 +127,6 @@ export function createApi(opts: ApiOptions): Api {
     tryPast: (workflowSid, configuration, days) =>
       post<TryPastResponse>('routing-trypast', { workflowSid, configuration, days: String(days) }),
     gaps: (days) => post<GapsResponse>('routing-gaps', { days: String(days) }),
+    map: (workflowSid) => post<WorkflowMapResponse>('routing-map', { workflowSid }),
   };
 }

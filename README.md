@@ -16,17 +16,71 @@
 - **It says when it is guessing.**
 - **Reports download** as Markdown, HTML or JSON, without worker names unless you want them.
 
-## Get started
+## Try it without a Twilio account
 
 ```
+git clone https://github.com/niranjan-7/routing-explainer.git
+cd routing-explainer
 npm ci
-npm run harness -w plugin-routing-explainer    # sample data, no Twilio account: http://localhost:5177
+npm run harness -w plugin-routing-explainer    # sample data: http://localhost:5177
 ```
 
-To check a workflow file for mistakes without Flex or a Twilio account, on your computer or in GitHub
-Actions, see **[packages/check](packages/check/README.md)**.
+To check a workflow file for mistakes, on your computer or in GitHub Actions, see
+**[packages/check](packages/check/README.md)**.
 
-To use it in your Flex account, follow **[docs/SETUP.md](docs/SETUP.md)**.
+## Add it to your Flex account
+
+There are two parts, and you need both: the **plugin** that supervisors see, and the **Twilio
+Functions** that read TaskRouter for it. One command deploys each; there is nothing to create by hand
+in the Twilio Console.
+
+You need Node.js 20.12 or newer and a Twilio account with Flex UI 2.x. Try a development account first.
+
+**1. Get the code**
+
+```
+git clone https://github.com/niranjan-7/routing-explainer.git
+cd routing-explainer
+npm ci
+```
+
+**2. Say which account to use**
+
+```
+cp serverless/.env.example serverless/.env
+```
+
+Open `serverless/.env` and fill in three values. Git ignores this file; never share or commit it.
+
+| Value                  | Where to find it                                                                   |
+| ---------------------- | ---------------------------------------------------------------------------------- |
+| `ACCOUNT_SID`          | Home page of the Twilio Console, in the account that has Flex                      |
+| `AUTH_TOKEN`           | Same place                                                                         |
+| `TWILIO_WORKSPACE_SID` | Console > TaskRouter > Workspaces, usually "Flex Task Assignment" (starts with WS) |
+
+**3. Deploy the Twilio Functions**
+
+```
+npm run deploy -w serverless
+```
+
+This creates a Functions service named `routing-explainer` in your account. It answers only signed-in
+Flex users with the `supervisor` or `admin` role.
+
+**4. Deploy the plugin**
+
+```
+npm run deploy -w plugin-routing-explainer
+```
+
+This finds the Functions from step 3 by itself, uploads the plugin and turns it on **for the whole
+account**. Plugins you already use stay on.
+
+**5. Open it**
+
+Reload Flex and click the magnifying glass, **Routing Explainer**, in the side menu.
+
+Updating, removing, sample tasks and fixes for common problems: **[docs/SETUP.md](docs/SETUP.md)**.
 
 ## Architecture
 

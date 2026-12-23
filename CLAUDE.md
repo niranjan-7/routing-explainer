@@ -34,5 +34,5 @@
 
 - `packages/expr` - pure TS expression engine (no Twilio dependency), Jest, 95%+ coverage.
 - `scripts/` (seed), `serverless/` (Functions), `plugin-routing-explainer/` (Flex plugin; `npm run harness` for a no-Flex preview).
-- Node >= 20, npm workspaces. Root scripts: `lint`, `format`, `format:check`, `typecheck`, `test`.
+- Node >= 20.12, npm workspaces. Root scripts: `lint`, `format`, `format:check`, `typecheck`, `test`.
 - UI (M5+): Flex UI 2.x and Twilio Paste only; no other UI libraries.

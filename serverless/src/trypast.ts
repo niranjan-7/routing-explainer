@@ -1,7 +1,7 @@
 import { evaluate, type Value } from '@routing-explainer/expr';
 import type { Twilio } from 'twilio';
 import type { Workspace } from './data';
-import { fetchWorkspace, isNotFound } from './fetch';
+import { fetchWorkspace, isNotFound, mapLimit } from './fetch';
 import { collectPaths, jsonField, msOf, str } from './history';
 import {
   analyse,
@@ -46,13 +46,36 @@ export const PAST_DAYS = [1, 7, 29];
 const PARTS = 8;
 const PER_PART = 500;
 /** A Function gets 10 seconds, and reading takes up to about 4. */
-const COMPUTE_BUDGET_MS = 4000;
+export const COMPUTE_BUDGET_MS = 4000;
 const GROUPS = 50;
 
 export function parseDays(text: string | undefined): number {
   const days = Number(text);
   if (!PAST_DAYS.includes(days)) throw new BadChanges('Choose one of the listed periods.');
   return days;
+}
+
+/** All events of these types in the last `days`, and whether every part was read to its end. */
+export async function readEvents(
+  client: Twilio,
+  workspaceSid: string,
+  filters: { eventType: string; workflowSid?: string }[],
+  days: number,
+  now: Date,
+): Promise<{ events: RawEvent[]; complete: boolean }> {
+  const { events } = client.taskrouter.v1.workspaces(workspaceSid);
+  const part = (days * 86_400_000) / PARTS;
+  const at = (n: number) => new Date(now.getTime() - n * part);
+  const queries = filters.flatMap((f) =>
+    Array.from({ length: PARTS }, (_x, i) => ({ ...f, startDate: at(i + 1), endDate: at(i) })),
+  );
+  const parts = await mapLimit(queries, 10, (q) =>
+    events.list({ ...q, pageSize: PER_PART, limit: PER_PART }),
+  );
+  return {
+    events: (parts as unknown as RawEvent[][]).flat(),
+    complete: parts.every((p) => p.length < PER_PART),
+  };
 }
 
 /** READ-ONLY, like every fetch here. */
@@ -64,9 +87,7 @@ export async function fetchPast(
   now: Date,
 ): Promise<PastData> {
   const ws = client.taskrouter.v1.workspaces(workspaceSid);
-  const part = (days * 86_400_000) / PARTS;
-  const at = (n: number) => new Date(now.getTime() - n * part);
-  const [workflow, workspace, ...parts] = await Promise.all([
+  const [workflow, workspace, { events, complete }] = await Promise.all([
     ws
       .workflows(workflowSid)
       .fetch()
@@ -75,19 +96,10 @@ export async function fetchPast(
         throw e;
       }),
     fetchWorkspace(client, workspaceSid),
-    ...Array.from({ length: PARTS }, (_x, i) =>
-      ws.events.list({
-        eventType: 'task.created',
-        workflowSid,
-        startDate: at(i + 1),
-        endDate: at(i),
-        pageSize: PER_PART,
-        limit: PER_PART,
-      }),
-    ),
+    readEvents(client, workspaceSid, [{ eventType: 'task.created', workflowSid }], days, now),
   ]);
   const tasks = new Map<string, PastTask>(); // an event on a boundary is in two parts
-  for (const e of (parts as unknown as RawEvent[][]).flat()) {
+  for (const e of events) {
     const sid = str(e, 'task_sid');
     if (sid)
       tasks.set(sid, {
@@ -104,7 +116,7 @@ export async function fetchPast(
       configuration: workflow.configuration,
     },
     tasks: [...tasks.values()].sort((a, b) => b.createdMs - a.createdMs),
-    complete: parts.every((p) => p.length < PER_PART),
+    complete,
   };
 }
 
@@ -114,10 +126,13 @@ interface Followed {
   first: string;
   /** Everything after that, and when it moves on. */
   rest: string;
+  steps: Step[];
+  /** Workers who match each step, by SID. */
+  matching: string[][];
 }
 
 /** Follows tasks through one version of the workflow. Remembers answers: many tasks look alike. */
-export function follower(data: PastData, configuration: string) {
+export function follower(data: Omit<PastData, 'tasks' | 'complete'>, configuration: string) {
   let parsed: unknown;
   try {
     parsed = JSON.parse(configuration);
@@ -190,6 +205,8 @@ export function follower(data: PastData, configuration: string) {
     const [head] = steps;
     const winner = filterTrace.find((f) => f.winner);
     return {
+      steps,
+      matching,
       route: {
         filterName:
           !head || head.filterIndex === null
@@ -211,7 +228,7 @@ export function follower(data: PastData, configuration: string) {
 }
 
 /** Task attributes that either version reads; tasks that agree on these are routed alike. */
-function attributesRead(configurations: string[]): Path[] {
+export function attributesRead(configurations: string[]): Path[] {
   const read: Path[] = [];
   for (const text of configurations) {
     const routing = (JSON.parse(text) as RawConfig).task_routing;

@@ -9,6 +9,7 @@ import type { ScenarioKey } from '../../scripts/lib/demo-plan';
 import { suggest } from '../../serverless/src/suggest';
 import { buildTimeline } from '../../serverless/src/timeline';
 import { whatIf } from '../../serverless/src/whatif';
+import { gaps } from '../../serverless/src/gaps';
 import { tryPast } from '../../serverless/src/trypast';
 import { tryWorkflow } from '../../serverless/src/tryworkflow';
 import { demoOverview } from '../../serverless/test/overview-fixtures';
@@ -130,6 +131,17 @@ const api: Api = {
       d.channels[w.sid] ??= { chat: { assigned: 0, configured: 1, available: true } };
     const r = tryWorkflow(d, { workflowSid, configuration });
     return { ...r, tasks: r.tasks.map((t) => ({ ...t, sid: sidOf(t.sid.replace('WT_', '')) })) };
+  },
+  gaps: async (days) => {
+    const d = demoOverview();
+    const tasks = Array.from({ length: days * 40 }, (_x, i) => {
+      const t = d.tasks[[0, 1, 2, 2, 3, 4, 2][i % 7]!]!;
+      return { sid: `WT_${i}`, createdMs: -i, attributes: t.attributes, workflowSid: 'WW1' };
+    });
+    const canceled = new Set(tasks.filter((_t, i) => i % 3 === 0).map((t) => t.sid));
+    const workflows = [{ sid: 'WW1', ...d.workflows.WW1! }];
+    const r = gaps({ ...d, workflows, tasks, canceled, complete: true }, days);
+    return { ...r, groups: r.groups.map((g) => ({ ...g, exampleSid: TASK })) };
   },
   tryPast: async (workflowSid, configuration, days) => {
     const d = demoOverview();

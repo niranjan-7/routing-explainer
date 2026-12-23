@@ -4,7 +4,7 @@ import { Box } from '@twilio-paste/core/box';
 import { Button } from '@twilio-paste/core/button';
 import { Table, TBody, Td, Th, THead, Tr } from '@twilio-paste/core/table';
 import { Text } from '@twilio-paste/core/text';
-import { formatDuration } from '../format';
+import { formatDuration, periodText } from '../format';
 import type { PastGroup, PastRoute, TryPastResponse } from '../types';
 import { NewMistakes } from './NewMistakes';
 
@@ -12,8 +12,6 @@ const EFFECT: Record<PastGroup['change'], string> = {
   first: 'Different from the start',
   later: 'Different only after the first step',
 };
-const period = (days: number): string =>
-  days === 1 ? 'the last 24 hours' : `the last ${days} days`;
 const workers = (n: number): string => `${n} matching ${n === 1 ? 'worker' : 'workers'}`;
 
 /** Where past tasks would have gone, with tasks that change in the same way counted together. */
@@ -24,12 +22,12 @@ export const PastResult: React.FC<{
   <Box display="flex" flexDirection="column" rowGap="space50">
     <NewMistakes findings={r.newFindings} />
     {r.tried === 0 ? (
-      <Text as="p">No tasks entered this workflow in {period(r.days)}.</Text>
+      <Text as="p">No tasks entered this workflow in {periodText(r.days)}.</Text>
     ) : (
       <Text as="p" fontWeight="fontWeightSemibold">
-        Of {r.tried} {r.tried === 1 ? 'task' : 'tasks'} from {period(r.days)}, {r.first} would have
-        gone to another queue or other workers from the start, {r.later} only after the first step,
-        and {r.unchanged} the same way.
+        Of {r.tried} {r.tried === 1 ? 'task' : 'tasks'} from {periodText(r.days)}, {r.first} would
+        have gone to another queue or other workers from the start, {r.later} only after the first
+        step, and {r.unchanged} the same way.
       </Text>
     )}
     {!r.complete && (

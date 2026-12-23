@@ -1,4 +1,4 @@
-import type { Reason, TargetStatus, VerifyOutcome } from './types';
+import type { Reason, SkillDemand, TargetStatus, VerifyOutcome } from './types';
 
 export function formatDuration(totalSeconds: number): string {
   const s = Math.max(0, Math.round(totalSeconds));
@@ -48,4 +48,25 @@ export function bothRules(queue: string | null, step: string | null): string {
 /** `2026-12-21 23:22:16 UTC`, the same clock the timeline uses. */
 export function formatMoment(iso: string): string {
   return `${iso.slice(0, 10)} ${iso.slice(11, 19)} UTC`;
+}
+
+/** The periods the Functions accept. TaskRouter keeps 30 days of events. */
+export const PAST_DAYS = [1, 7, 29];
+export const periodText = (days: number): string =>
+  days === 1 ? 'the last 24 hours' : `the last ${days} days`;
+
+/** `skills: billing`, `level: 4 or more`. */
+export function skillText({ attribute, op, value }: SkillDemand): string {
+  const v = (Array.isArray(value) ? value : [value]).map(String).join(' or ');
+  const text = {
+    '==': v,
+    HAS: v,
+    IN: v,
+    CONTAINS: `contains ${v}`,
+    '>=': `${v} or more`,
+    '<=': `${v} or less`,
+    '>': `more than ${v}`,
+    '<': `less than ${v}`,
+  }[op];
+  return `${attribute}: ${text}`;
 }

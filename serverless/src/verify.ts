@@ -85,7 +85,7 @@ async function ask(
   }
 }
 
-function walk(root: JsonValue, path: (string | number)[]): JsonValue | undefined {
+export function walk(root: JsonValue, path: (string | number)[]): JsonValue | undefined {
   let cur: JsonValue | undefined = root;
   for (const seg of path) {
     if (cur === null || cur === undefined) return undefined;

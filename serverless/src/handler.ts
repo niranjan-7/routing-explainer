@@ -1,5 +1,6 @@
 import type { Twilio } from 'twilio';
 import { fetchLintData, fetchOverviewData, fetchRoutingData } from './fetch';
+import { fetchGaps, gaps } from './gaps';
 import { fetchFinished, fetchHistory } from './history-fetch';
 import { lint } from './lint';
 import { overview } from './overview';
@@ -13,6 +14,7 @@ import { buildTimeline, type RawEvent } from './timeline';
 import type {
   ErrorBody,
   FinishedTasksResponse,
+  GapsResponse,
   HistoryResponse,
   LintReport,
   OverviewResponse,
@@ -299,6 +301,23 @@ export async function handleRoutingTryPast(
     return { status: 200, body: tryPast(data, trial, days, now) };
   } catch (e) {
     return mapError(e, 'routing-trypast');
+  }
+}
+
+/** What the tasks of the last days needed, against today's workers. Read-only. */
+export async function handleRoutingGaps(
+  event: Event,
+  deps: HandlerDeps,
+): Promise<HandlerResponse<GapsResponse>> {
+  const denied = await authorize(event, deps, false);
+  if (denied) return denied;
+  try {
+    const days = parseDays(event.days);
+    const now = deps.now?.() ?? new Date();
+    const data = await fetchGaps(deps.client, deps.workspaceSid, days, now);
+    return { status: 200, body: gaps(data, days, now) };
+  } catch (e) {
+    return mapError(e, 'routing-gaps');
   }
 }
 

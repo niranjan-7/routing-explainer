@@ -173,6 +173,20 @@ the same way are returned as one group with a count and one example.
 `npm run check:workflow -w scripts` also compares this with the first step TaskRouter recorded for past
 demo tasks.
 
+## `/routing-gaps` (M16)
+
+`POST { Token, days }` compares what tasks of the last 1, 7 or 29 `days` needed with the workers there are
+today, over all workflows. Read-only, same auth. Same source and limits as `/routing-trypast`.
+
+- `groups`: tasks that at most two workers can take, at any step they could go through. Tasks needing the
+  same are counted together, with how many were canceled. TaskRouter only cancels tasks
+  [nobody has accepted](https://www.twilio.com/docs/taskrouter/lifecycle-task-state).
+- `skills`: each worker attribute and value a step cannot do without, with the tasks that have such a step
+  and the workers who have it. Parts of a rule joined by OR are left out, because they leave a choice.
+- Every worker counts, available or not. Tasks of deleted workflows are only counted in `leftOut`.
+
+`npm run check:live -w scripts -- --gaps` compares every number of workers with TaskRouter's Workers filter.
+
 ## How the current step is chosen
 
 1. Walk the matching filter's targets, adding each `timeout`; the task's age picks the step.

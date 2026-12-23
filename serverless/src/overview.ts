@@ -1,5 +1,5 @@
 import type { OverviewData, RoutingData } from './data';
-import { buildReport, ReportError, selectChannelCandidates } from './report';
+import { buildReport, ReportError, RuleCache, selectChannelCandidates } from './report';
 import type { OverviewResponse, OverviewTask, RoutingReport, StuckCause } from './types';
 
 type Unchannelled = Omit<OverviewData, 'channels'>;
@@ -30,9 +30,10 @@ export function dataFor(all: Unchannelled, task: Task): Omit<RoutingData, 'worke
 /** Workers whose capacity decides something for at least one task, those needed most first. */
 export function overviewCandidates(all: Unchannelled): string[] {
   const uses = new Map<string, number>();
+  const rules = new RuleCache(all.workers, true);
   for (const task of all.tasks) {
     try {
-      for (const sid of selectChannelCandidates(dataFor(all, task)))
+      for (const sid of selectChannelCandidates(dataFor(all, task), { rules }))
         uses.set(sid, (uses.get(sid) ?? 0) + 1);
     } catch (e) {
       if (!(e instanceof ReportError)) throw e;
@@ -75,6 +76,7 @@ export function causeOf(r: RoutingReport, lookedUp: (sid: string) => boolean): S
 }
 
 export function overview(all: OverviewData, now: Date = new Date()): OverviewResponse {
+  const rules = new RuleCache(all.workers, true);
   const tasks = all.tasks.map((task): OverviewTask => {
     const base = {
       sid: task.sid,
@@ -89,7 +91,7 @@ export function overview(all: OverviewData, now: Date = new Date()): OverviewRes
       const workerChannels: RoutingData['workerChannels'] = {};
       for (const [sid, channels] of Object.entries(all.channels))
         workerChannels[sid] = channels[task.channel] ?? null;
-      const report = buildReport({ ...dataFor(all, task), workerChannels }, now);
+      const report = buildReport({ ...dataFor(all, task), workerChannels }, now, { rules });
       const cause = causeOf(report, (sid) => sid in all.channels);
       const step = report.currentTargetIndex;
       return {

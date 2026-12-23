@@ -93,7 +93,67 @@ export interface Analysis {
   warnings: string[];
 }
 
-export function analyse(data: RoutingData): Analysis {
+interface Answer {
+  match: boolean;
+  clauses: string[];
+}
+const MATCH: Answer = { match: true, clauses: [] };
+
+/**
+ * Remembers which workers match a rule, for requests that look at many tasks: most tasks share the
+ * same queues and ask for the same things. Make one per request, never longer: it does not notice
+ * when a worker changes.
+ */
+export class RuleCache {
+  private readonly contexts: Record<string, Value>[];
+  private readonly known = new Map<string, { answers: Answer[]; error: string | null }>();
+
+  constructor(
+    readonly workers: RoutingData['workers'],
+    /** Leave out why a worker does not match. Writing that down takes most of the time. */
+    private readonly brief: boolean,
+  ) {
+    this.contexts = workers.map(workerContext);
+  }
+
+  /** One answer per worker, in order; null if there is no rule. */
+  check(
+    rule: string | null,
+    bareScope: 'worker' | 'strict',
+    task: Record<string, Value> = {},
+  ): { answers: Answer[]; error: string | null } | null {
+    if (!rule) return null;
+    const parsed = tryParse(rule);
+    let read: unknown = null;
+    if (!('error' in parsed)) {
+      const ids: Path[] = [];
+      collectIdentifiers(parsed.ast, ids);
+      const paths = ids.filter((p) => p[0] === 'task').map((p) => p.slice(1));
+      // `task` on its own is not an attribute, but keep it apart anyway.
+      read = paths.some((p) => p.length === 0)
+        ? task
+        : pickPaths(task as Record<string, JsonValue>, paths);
+    }
+    const key = JSON.stringify([bareScope, rule, read]);
+    let found = this.known.get(key);
+    if (!found) {
+      if ('error' in parsed) {
+        const no = { match: false, clauses: [`cannot parse: ${parsed.error}`] };
+        found = { answers: this.contexts.map(() => no), error: parsed.error };
+      } else {
+        const answers = this.contexts.map((worker): Answer => {
+          const r = evaluate(parsed.ast, { bareScope, task, worker });
+          return { match: r.result, clauses: this.brief ? [] : explainFailure(r.trace) };
+        });
+        found = { answers, error: null };
+      }
+      this.known.set(key, found);
+    }
+    return found;
+  }
+}
+
+export function analyse(data: RoutingData, opts: { rules?: RuleCache } = {}): Analysis {
   const warnings: string[] = [];
   const config = data.workflow.configuration as RawConfig;
   const routing = config?.task_routing;
@@ -191,59 +251,31 @@ export function analyse(data: RoutingData): Analysis {
 
   // --- Per worker, per step: queue expression, target expression, activity. ---
   const activityAvailable = new Map(data.activities.map((a) => [a.sid, a.available]));
-  const queueAsts = steps.map((s) =>
-    s.queueTargetWorkers ? tryParse(s.queueTargetWorkers) : null,
-  );
-  const targetAsts = steps.map((s) => (s.targetExpression ? tryParse(s.targetExpression) : null));
+  const rules = opts.rules ?? new RuleCache(data.workers, false);
+  if (rules.workers !== data.workers) throw new Error('This RuleCache is for other workers.');
+  const task = data.task.attributes as Record<string, Value>;
+  // No target_workers means every worker (TaskRouter default 1==1), and so does no expression.
+  const queueRules = steps.map((s) => rules.check(s.queueTargetWorkers, 'worker'));
+  const targetRules = steps.map((s) => rules.check(s.targetExpression, 'strict', task));
   steps.forEach((s, i) => {
-    const qa = queueAsts[i];
-    const ta = targetAsts[i];
-    if (qa && 'error' in qa) warnings.push(`Queue ${s.queueName} target_workers: ${qa.error}`);
-    if (ta && 'error' in ta) warnings.push(`Step ${i + 1} expression: ${ta.error}`);
+    const q = queueRules[i]?.error;
+    const t = targetRules[i]?.error;
+    if (q) warnings.push(`Queue ${s.queueName} target_workers: ${q}`);
+    if (t) warnings.push(`Step ${i + 1} expression: ${t}`);
   });
-
-  const evals = data.workers.map((w) => {
-    const worker = workerContext(w);
-    return steps.map((_s, i): WorkerStepEval => {
-      const qa = queueAsts[i];
-      const ta = targetAsts[i];
-      let queueMatch = true;
-      let queueClauses: string[] = [];
-      if (qa === null || qa === undefined) {
-        queueMatch = true; // no target_workers means every worker (TaskRouter default 1==1)
-      } else if ('error' in qa) {
-        queueMatch = false;
-        queueClauses = [`cannot parse: ${qa.error}`];
-      } else {
-        const r = evaluate(qa.ast, { bareScope: 'worker', worker });
-        queueMatch = r.result;
-        queueClauses = explainFailure(r.trace);
-      }
-      let targetMatch = true;
-      let targetClauses: string[] = [];
-      if (ta === null || ta === undefined) {
-        targetMatch = true;
-      } else if ('error' in ta) {
-        targetMatch = false;
-        targetClauses = [`cannot parse: ${ta.error}`];
-      } else {
-        const r = evaluate(ta.ast, {
-          bareScope: 'strict',
-          task: data.task.attributes as Record<string, Value>,
-          worker,
-        });
-        targetMatch = r.result;
-        targetClauses = explainFailure(r.trace);
-      }
+  const evals = data.workers.map((w, wi) =>
+    steps.map((_s, i): WorkerStepEval => {
+      const queue = queueRules[i]?.answers[wi] ?? MATCH;
+      const target = targetRules[i]?.answers[wi] ?? MATCH;
       return {
-        queueMatch,
-        queueClauses,
-        targetMatch,
-        targetClauses,
+        queueMatch: queue.match,
+        queueClauses: queue.clauses,
+        targetMatch: target.match,
+        targetClauses: target.clauses,
         activityAvailable: activityAvailable.get(w.activitySid) ?? false,
       };
-    });
-  });
+    }),
+  );
 
   return { filterTrace, steps, evals, warnings };
 }
@@ -253,8 +285,11 @@ export function analyse(data: RoutingData): Analysis {
  * target expressions and are in an available activity for at least one step. Everyone else is
  * already ineligible, so the per-worker channel call is skipped (keeps 500 workers fast).
  */
-export function selectChannelCandidates(data: Omit<RoutingData, 'workerChannels'>): string[] {
-  const a = analyse({ ...data, workerChannels: {} });
+export function selectChannelCandidates(
+  data: Omit<RoutingData, 'workerChannels'>,
+  opts: { rules?: RuleCache } = {},
+): string[] {
+  const a = analyse({ ...data, workerChannels: {} }, opts);
   return data.workers
     .filter((_w, wi) =>
       (a.evals[wi] ?? []).some((e) => e.queueMatch && e.targetMatch && e.activityAvailable),
@@ -262,8 +297,12 @@ export function selectChannelCandidates(data: Omit<RoutingData, 'workerChannels'
     .map((w) => w.sid);
 }
 
-export function buildReport(data: RoutingData, now: Date = new Date()): RoutingReport {
-  const a = analyse(data);
+export function buildReport(
+  data: RoutingData,
+  now: Date = new Date(),
+  opts: { rules?: RuleCache } = {},
+): RoutingReport {
+  const a = analyse(data, opts);
   const { steps, evals } = a;
   const warnings = [...a.warnings];
   const channel = data.task.channel;

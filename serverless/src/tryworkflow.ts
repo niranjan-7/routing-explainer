@@ -1,7 +1,7 @@
 import type { OverviewData } from './data';
 import { lint, wellFormed } from './lint';
 import { causeOf, dataFor } from './overview';
-import { buildReport, ReportError, selectChannelCandidates } from './report';
+import { buildReport, ReportError, RuleCache, selectChannelCandidates } from './report';
 import type {
   LintFinding,
   RoutingReport,
@@ -76,10 +76,11 @@ function bothSides(all: Unchannelled, trial: Trial): { before: Unchannelled; aft
 export function tryCandidates(all: Unchannelled, trial: Trial): string[] {
   const { before, after } = bothSides(all, trial);
   const uses = new Map<string, number>();
+  const rules = new RuleCache(all.workers, true);
   for (const side of [before, after]) {
     for (const task of side.tasks) {
       try {
-        for (const sid of selectChannelCandidates(dataFor(side, task)))
+        for (const sid of selectChannelCandidates(dataFor(side, task), { rules }))
           uses.set(sid, (uses.get(sid) ?? 0) + 1);
       } catch (e) {
         if (!(e instanceof ReportError)) throw e;
@@ -106,13 +107,18 @@ interface Outcome {
   path: string;
 }
 
-function outcome(all: OverviewData, task: Unchannelled['tasks'][number], now: Date): Outcome {
+function outcome(
+  all: OverviewData,
+  task: Unchannelled['tasks'][number],
+  now: Date,
+  rules: RuleCache,
+): Outcome {
   let r: RoutingReport;
   try {
     const workerChannels = Object.fromEntries(
       Object.entries(all.channels).map(([sid, c]) => [sid, c[task.channel] ?? null]),
     );
-    r = buildReport({ ...dataFor(all, task), workerChannels }, now);
+    r = buildReport({ ...dataFor(all, task), workerChannels }, now, { rules });
   } catch (e) {
     if (!(e instanceof ReportError)) throw e;
     return { route: { ...NOWHERE, summary: e.message }, now: e.message, path: '' };
@@ -171,9 +177,10 @@ export function tryWorkflow(
   now: Date = new Date(),
 ): TryWorkflowResponse {
   const { before, after } = bothSides(all, trial);
+  const rules = new RuleCache(all.workers, true);
   const tasks = before.tasks.map((task, i): TriedTask => {
-    const a = outcome({ ...before, channels: all.channels }, task, now);
-    const b = outcome({ ...after, channels: all.channels }, after.tasks[i] ?? task, now);
+    const a = outcome({ ...before, channels: all.channels }, task, now, rules);
+    const b = outcome({ ...after, channels: all.channels }, after.tasks[i] ?? task, now, rules);
     return {
       sid: task.sid,
       channel: task.channel,

@@ -2,7 +2,14 @@ import { evaluate } from '@routing-explainer/expr';
 import type { OverviewData } from './data';
 import { wellFormed } from './lint';
 import { dataFor } from './overview';
-import { buildReport, ReportError, tryParse, workerContext, type RawTarget } from './report';
+import {
+  buildReport,
+  ReportError,
+  RuleCache,
+  tryParse,
+  workerContext,
+  type RawTarget,
+} from './report';
 import type { MapFilter, MapStep, WorkflowMapResponse } from './types';
 import { BadChanges } from './whatif';
 
@@ -86,11 +93,12 @@ export function workflowMap(
 
   const tasks = all.tasks.filter((t) => t.workflowSid === workflowSid);
   let elsewhere = 0;
+  const rules = new RuleCache(all.workers, true);
   for (const task of tasks) {
     const workerChannels = Object.fromEntries(
       Object.entries(all.channels).map(([sid, c]) => [sid, c[task.channel] ?? null]),
     );
-    const r = buildReport({ ...dataFor(all, task), workerChannels }, now);
+    const r = buildReport({ ...dataFor(all, task), workerChannels }, now, { rules });
     const at = r.currentTargetIndex;
     const target = at === null ? undefined : r.targetTrace[at];
     const filter = !target
